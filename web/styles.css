@@ -18,6 +18,9 @@ nav .wrap { display: flex; align-items: center; gap: 32px; height: 64px; }
 .logo { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 22px; }
 .logo img { width: 38px; height: 38px; }
 .logo span { color: var(--pink); }
+.logo .lname { display: grid; line-height: 1.05; font-weight: 900; }
+.logo .lname i { font-style: normal; }
+.logo .lname small { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .3px; }
 .tabs { display: flex; gap: 6px; }
 .tabs a { padding: 8px 14px; border-radius: 999px; color: var(--muted); font-weight: 700; font-size: 15px; white-space: nowrap; }
 nav .wrap { overflow-x: auto; scrollbar-width: none; }
@@ -350,6 +353,7 @@ html.intro-on { overflow: hidden; }
 #intro .i-arrow { stroke-dasharray: 24; stroke-dashoffset: 24; animation: iDraw .25s ease-out .95s forwards; }
 #intro .i-name { font-size: 34px; font-weight: 900; opacity: 0; transform: translateY(10px); animation: iName .5s var(--ease) .75s forwards; }
 #intro .i-name span { color: var(--pink); }
+#intro .i-by { margin-top: -10px; font-size: 15px; font-weight: 700; color: var(--muted); opacity: 0; transform: translateY(10px); animation: iName .5s var(--ease) 1s forwards; }
 @keyframes iRing { to { stroke-dashoffset: 0; transform: rotate(180deg); } }
 @keyframes iPop { to { transform: scale(1); } }
 @keyframes iDraw { to { stroke-dashoffset: 0; } }

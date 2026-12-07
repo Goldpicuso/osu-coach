@@ -2,6 +2,7 @@
 name = "osu-coach"
 version = "0.1.0"
 description = "osu!coach — analizá tus replays y encontrá mapas para practicar"
+authors = ["GoldPicuso"]
 edition = "2021"
 
 [build-dependencies]

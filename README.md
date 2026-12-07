@@ -1,4 +1,6 @@
-# osu! coach (nombre provisorio)
+# osu!coach
+
+Creado por **GoldPicuso** ([perfil de osu!](https://osu.ppy.sh/users/GoldPicuso)). © 2026 GoldPicuso. Todos los derechos reservados.
 
 Analiza replays de osu!standard (`.osr`), detecta en qué tipo de patrones fallás y (próximamente) recomienda mapas para practicar eso.
 
