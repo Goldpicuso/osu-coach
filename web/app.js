@@ -1082,6 +1082,15 @@
       : `<a class="btn pri login" href="${apiUrl('login')}?return=${encodeURIComponent(location.origin + location.pathname)}">Iniciar sesión con osu!</a>`;
     const out = $('#logout');
     if (out) out.onclick = () => { me = null; localStorage.removeItem(LOGIN_KEY); renderUser(); };
+    // En "Tu perfil": invitación grande a iniciar sesión (escribir el nombre queda como alternativa).
+    $('#uLogin').innerHTML = me ? '' : `
+      <div class="logincard">
+        <img src="logo.svg" alt="">
+        <div><b>Iniciá sesión con tu cuenta de osu!</b>
+          <span>Vemos tu perfil y tus top plays al toque, sin escribir nada. Solo leemos tu nombre público: nunca tu contraseña.</span></div>
+        <a class="btn pri" href="${apiUrl('login')}?return=${encodeURIComponent(location.origin + location.pathname)}">Iniciar sesión con osu!</a>
+      </div>
+      <div class="or">o escribí un nombre de usuario</div>`;
   }
 
   // ---------- inicio ----------
