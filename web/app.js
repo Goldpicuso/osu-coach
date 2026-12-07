@@ -95,6 +95,31 @@
   $('#volAll').oninput = (e) => setVolume(Number(e.target.value), 'nav');
   $('#volBtn').onclick = (e) => { e.stopPropagation(); const p = $('.volpop'); p.hidden = !p.hidden; };
   document.addEventListener('click', (e) => { if (!e.target.closest('#navVol')) $('.volpop').hidden = true; });
+  // Se arrastra desde ⠿ y recuerda dónde lo dejaste (por defecto: abajo a la izquierda).
+  {
+    const box = $('#navVol'), grip = $('#volGrip');
+    const place = (x, y) => {
+      x = Math.max(8, Math.min(innerWidth - box.offsetWidth - 8, x));
+      y = Math.max(8, Math.min(innerHeight - box.offsetHeight - 8, y));
+      box.style.left = `${x}px`; box.style.top = `${y}px`; box.style.bottom = 'auto';
+      return [x, y];
+    };
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem('osu-coach-volpos') || 'null'); } catch { saved = null; }
+    if (saved) requestAnimationFrame(() => place(saved[0], saved[1]));
+    const keepIn = () => { if (box.style.top) place(box.offsetLeft, box.offsetTop); };
+    addEventListener('resize', keepIn);
+    $('#volBtn').addEventListener('click', () => requestAnimationFrame(keepIn)); // al abrirse crece: que no se salga
+    grip.onpointerdown = (e) => {
+      e.preventDefault(); grip.setPointerCapture(e.pointerId); box.classList.add('drag');
+      const dx = e.clientX - box.offsetLeft, dy = e.clientY - box.offsetTop;
+      grip.onpointermove = (m) => place(m.clientX - dx, m.clientY - dy);
+      grip.onpointerup = () => {
+        grip.onpointermove = grip.onpointerup = null; box.classList.remove('drag');
+        localStorage.setItem('osu-coach-volpos', JSON.stringify([box.offsetLeft, box.offsetTop]));
+      };
+    };
+  }
 
   // Números que suben al aparecer: <span data-count="1234" data-dec="0" data-pre="#" data-suf="%">
   const cnt = (v, dec = 0, pre = '', suf = '') => (v == null || !isFinite(v) ? '—'

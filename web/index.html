@@ -44,10 +44,6 @@
     <a href="#/descargas" data-tab="descargas">Descargas <span class="count" id="packCount" hidden></span></a>
   </div>
   <div class="navdrop" id="navOpen">⬆ Abrir replay (.osr)</div>
-  <div class="navvol" id="navVol">
-    <button class="volbtn" id="volBtn" title="Volumen de las canciones">🔊</button>
-    <div class="volpop" hidden><span>Volumen</span><input type="range" id="volAll" min="0" max="1" step="0.05"><b id="volPct"></b></div>
-  </div>
   <div class="navuser" id="navUser"></div>
   <button class="navtoggle" id="navToggle" title="Menú" aria-label="Menú">☰</button>
 </div></nav>
@@ -143,6 +139,13 @@
   </div>
 </main>
 <footer>osu!coach · proyecto de la comunidad, no afiliado a osu! ni a ppy · los mapas, portadas y previews son de osu! · los análisis se hacen en tu navegador</footer>
+
+<!-- Volumen de las canciones: flotante, se puede arrastrar desde ⠿ -->
+<div class="volfloat" id="navVol">
+  <span class="grip" id="volGrip" title="Arrastrar">⠿</span>
+  <button class="volbtn" id="volBtn" title="Volumen de las canciones">🔊</button>
+  <div class="volpop" hidden><input type="range" id="volAll" min="0" max="1" step="0.05" aria-label="Volumen"><b id="volPct"></b></div>
+</div>
 
 <input type="file" id="osrInput" accept=".osr" hidden>
 <script src="lib.js"></script>

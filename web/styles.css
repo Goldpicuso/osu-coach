@@ -382,3 +382,12 @@ html.intro-on { overflow: hidden; }
   .navuser .me span, .navuser .login { font-size: 13px; padding: 7px 10px; }
   .logo { font-size: 19px; } .logo img { width: 32px; height: 32px; }
 }
+
+/* volumen flotante (reemplaza al de la barra de arriba) */
+.volfloat { position: fixed; left: 16px; bottom: 16px; z-index: 50; display: flex; align-items: center; gap: 4px; background: #1b1822ee; backdrop-filter: blur(8px); border: 1px solid var(--line); border-radius: 999px; padding: 4px 6px 4px 4px; box-shadow: 0 8px 28px #000a; animation: popIn .3s var(--ease) both; }
+.volfloat.drag { box-shadow: 0 12px 36px #000c, 0 0 0 1px #ff66aa66; }
+.volfloat .grip { cursor: grab; color: var(--dim); font-size: 16px; padding: 0 4px 0 6px; user-select: none; touch-action: none; }
+.volfloat.drag .grip { cursor: grabbing; color: var(--pink); }
+.volfloat .volbtn { border: 0; }
+.volfloat .volpop { position: static; background: none; border: 0; box-shadow: none; padding: 0 6px 0 2px; }
+.volfloat .volpop input { width: 110px; }
