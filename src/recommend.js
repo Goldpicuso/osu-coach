@@ -1,0 +1,102 @@
+// Recomendaciones de práctica: de las debilidades detectadas a mapas concretos.
+// Sin dependencias de Node (corre también en el navegador).
+
+// Para cada debilidad: qué rasgos tiene que tener el mapa (peso), a qué BPM (relativo al que jugaste)
+// y a qué dificultad (relativa a tu nivel). Practicar un poco más fácil y más lento suele rendir más.
+export const FOCUS = {
+  streams:        { label: 'Streams largos', traits: { streams: 1, maxStream: 0.6, avgStream: 0.4 }, bpm: 0.9, stars: -0.4 },
+  stamina:        { label: 'Resistencia en streams', traits: { streams: 1, maxStream: 1, avgStream: 0.6 }, bpm: 0.88, stars: -0.5, minLength: 120 },
+  'stream-speed': { label: 'Velocidad en streams', traits: { streams: 1, bursts: 0.5 }, bpm: 0.92, stars: -0.4 },
+  bursts:         { label: 'Bursts', traits: { bursts: 1, density: 0.3 }, bpm: 0.95, stars: -0.3 },
+  jumps:          { label: 'Saltos', traits: { jumps: 1, jumpSpacing: 0.5 }, bpm: 0.95, stars: -0.2 },
+  'big-jumps':    { label: 'Saltos grandes', traits: { bigJumps: 1, jumpSpacing: 1 }, bpm: 0.9, stars: -0.3 },
+  'sharp-angles': { label: 'Saltos de ida y vuelta', traits: { sharpAngles: 1, jumps: 0.6 }, bpm: 0.95, stars: -0.2 },
+  'wide-angles':  { label: 'Saltos en línea', traits: { wideAngles: 1, jumps: 0.6 }, bpm: 0.95, stars: -0.2 },
+  'mid-angles':   { label: 'Cambios de dirección', traits: { jumps: 1, rhythm: 0.3 }, bpm: 0.95, stars: -0.2 },
+  overaim:        { label: 'Control del cursor (overaim)', traits: { jumps: 1, sharpAngles: 0.4 }, bpm: 0.9, stars: -0.4 },
+  underaim:       { label: 'Llegar a los saltos (underaim)', traits: { bigJumps: 0.8, jumpSpacing: 1 }, bpm: 0.9, stars: -0.4 },
+  sliders:        { label: 'Sliders', traits: { sliders: 1, svVariety: 1 }, bpm: 1, stars: -0.3 },
+  'aim-misses':   { label: 'Precisión de aim', traits: { jumps: 1, bigJumps: 0.5 }, bpm: 0.95, stars: -0.4 },
+  'rhythm-misses':{ label: 'Lectura de ritmo', traits: { rhythm: 1, bursts: 0.4 }, bpm: 1, stars: -0.4 },
+  endurance:      { label: 'Aguante en mapas largos', traits: { density: 0.5 }, bpm: 0.95, stars: -0.5, minLength: 240 },
+};
+const SEVERITY = { alta: 3, media: 2, baja: 1, info: 1 };
+
+const TRAITS = ['streams', 'maxStream', 'avgStream', 'bursts', 'jumps', 'bigJumps', 'jumpSpacing', 'sharpAngles', 'wideAngles', 'sliders', 'svVariety', 'rhythm', 'density'];
+
+// Percentil (0-1) de cada rasgo de cada mapa dentro de la base: "este mapa tiene más streams que el 90% de los mapas".
+export function buildPercentiles(db) {
+  const pct = new Map(db.map((m) => [m, {}]));
+  for (const t of TRAITS) {
+    const sorted = db.map((m) => m.style[t]).sort((a, b) => a - b);
+    for (const m of db) {
+      let lo = 0, hi = sorted.length;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (sorted[mid] < m.style[t]) lo = mid + 1; else hi = mid; }
+      pct.get(m)[t] = lo / sorted.length;
+    }
+  }
+  return pct;
+}
+
+// Nivel en estrellas que conviene usar como referencia según qué tan bien salió el replay.
+export function playerLevel(r) {
+  const missRate = r.simulated.misses / Math.max(1, r.map.objects);
+  const acc = r.score.accuracy;
+  let delta = -0.25;
+  if (acc >= 0.96 && missRate <= 0.005) delta = 0.1;
+  else if (acc < 0.9 || missRate > 0.03 || !r.score.fullyPlayed) delta = -0.5;
+  return { stars: r.map.stars + delta, bpm: r.map.bpm };
+}
+
+// Junta las debilidades de uno o varios análisis. Devuelve [{ id, weight, count, findings }]
+export function collectWeaknesses(results) {
+  const acc = new Map();
+  for (const r of results) {
+    for (const f of r.findings) {
+      if (!f.id || !FOCUS[f.id]) continue;
+      const w = acc.get(f.id) ?? { id: f.id, weight: 0, count: 0, findings: [] };
+      w.weight += SEVERITY[f.severity] ?? 1;
+      w.count++;
+      w.findings.push(f);
+      acc.set(f.id, w);
+    }
+  }
+  return [...acc.values()].map((w) => ({ ...w, weight: w.weight / results.length })).sort((a, b) => b.weight - a.weight);
+}
+
+const gauss = (x, s) => Math.exp(-(x * x) / (2 * s * s));
+
+// level: { stars, bpm }. Devuelve secciones [{ id, label, weakness, target, maps: [{ map, score }] }]
+export function recommend(db, weaknesses, level, { perFocus = 5, maxFocus = 4, exclude = new Set(), owned = new Set(), onlyOwned = false, pct = buildPercentiles(db) } = {}) {
+  const used = new Set();
+  const sections = [];
+  for (const w of weaknesses.slice(0, maxFocus)) {
+    const f = FOCUS[w.id];
+    const target = { stars: level.stars + f.stars, bpm: level.bpm * f.bpm };
+    const tw = Object.entries(f.traits);
+    const wsum = tw.reduce((s, [, v]) => s + v, 0);
+    const scored = [];
+    for (const m of db) {
+      if (exclude.has(m.md5) || used.has(m.setId ?? m.md5)) continue;
+      if (onlyOwned && !owned.has(m.md5)) continue;
+      if (m.stars < target.stars - 0.8 || m.stars > target.stars + 0.6) continue;
+      if (m.length < (f.minLength ?? 45)) continue; // mapas de pocos segundos no sirven para practicar
+      const p = pct.get(m);
+      const fit = tw.reduce((s, [t, v]) => s + v * p[t], 0) / wsum;          // qué tanto entrena la debilidad
+      const diff = gauss(m.stars - target.stars, 0.35) * gauss(m.bpm / target.bpm - 1, 0.1); // qué tan cerca de tu nivel
+      const pop = 0.9 + 0.1 * Math.min(1, Math.log10(1 + (m.playcount ?? 0)) / 6);            // un poco de preferencia por mapas jugados
+      scored.push({ map: m, score: fit ** 2 * diff * pop, fit, owned: owned.has(m.md5) });
+    }
+    scored.sort((a, b) => b.score - a.score);
+    const picks = [];
+    for (const s of scored) {
+      const key = s.map.setId ?? `${s.map.artist}|${s.map.title}`;
+      if (picks.some((p) => (p.map.setId ?? `${p.map.artist}|${p.map.title}`) === key)) continue;
+      picks.push(s);
+      if (picks.length >= perFocus) break;
+    }
+    picks.forEach((p) => used.add(p.map.setId ?? p.map.md5));
+    sections.push({ id: w.id, label: f.label, weakness: w, target, maps: picks });
+  }
+  return sections;
+}

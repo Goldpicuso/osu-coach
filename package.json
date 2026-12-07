@@ -1,0 +1,28 @@
+{
+  "name": "app-osu",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "build": "node tools/build.mjs",
+    "start": "node tools/serve.js",
+    "deploy": "wrangler deploy",
+    "preview": "wrangler dev"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "lzma-js-simple-v2": "^1.2.3",
+    "osu-classes": "^3.1.0",
+    "osu-parsers": "^4.1.7",
+    "osu-standard-stable": "^5.0.1",
+    "rosu-pp-js": "^4.0.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "wrangler": "^4.171.1"
+  }
+}

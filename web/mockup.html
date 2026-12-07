@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>osu!coach — Analizar replay (maqueta)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #131118; --panel: #1b1822; --card: #211d29; --card-hi: #2a2534; --line: #2f2a3a;
+    --text: #ece8f4; --muted: #9a93a8; --dim: #6d6680;
+    --pink: #ff66aa; --pink-soft: #ff66aa22;
+    --great: #66ccff; --ok: #88dd55; --meh: #ffcc33; --miss: #ff5566; --break: #b388ff;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: Nunito, system-ui, sans-serif; }
+  a { color: inherit; text-decoration: none; }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 0 24px; }
+
+  /* nav */
+  nav { position: sticky; top: 0; z-index: 10; background: #131118ee; backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  nav .wrap { display: flex; align-items: center; gap: 32px; height: 64px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 22px; }
+  .logo i { width: 34px; height: 34px; border-radius: 50%; background: var(--pink); display: grid; place-items: center; font-style: normal; font-size: 18px; color: #fff; }
+  .logo span { color: var(--pink); }
+  .tabs { display: flex; gap: 6px; }
+  .tabs a { padding: 8px 14px; border-radius: 999px; color: var(--muted); font-weight: 700; font-size: 15px; }
+  .tabs a.on { background: var(--pink-soft); color: var(--pink); }
+  .drop { margin-left: auto; border: 1.5px dashed var(--line); border-radius: 999px; padding: 8px 16px; color: var(--muted); font-size: 14px; font-weight: 600; }
+
+  /* hero */
+  .hero { position: relative; margin-top: 24px; border-radius: 20px; overflow: hidden; background: var(--panel); }
+  .hero .bg { position: absolute; inset: 0; background-size: cover; background-position: center; filter: blur(14px) brightness(.38) saturate(1.2); transform: scale(1.1); }
+  .hero .in { position: relative; display: grid; grid-template-columns: auto 1fr auto; gap: 28px; padding: 28px; align-items: center; }
+  .thumb { width: 190px; aspect-ratio: 1; border-radius: 16px; background-size: cover; background-position: center; box-shadow: 0 10px 30px #0008; }
+  .hero h1 { margin: 0; font-size: 40px; line-height: 1.05; font-weight: 900; }
+  .hero .artist { color: #d8d2e4; font-size: 18px; font-weight: 700; margin-top: 4px; }
+  .hero .ver { font-size: 20px; margin-top: 8px; font-weight: 600; }
+  .hero .ver small { color: var(--muted); font-size: 14px; margin-left: 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; align-items: center; }
+  .chip { background: #0006; border-radius: 999px; padding: 5px 12px; font-weight: 700; font-size: 14px; }
+  .chip b { color: var(--muted); font-weight: 700; margin-right: 6px; font-size: 12px; }
+  .star { color: #111; border-radius: 999px; padding: 4px 11px; font-weight: 900; font-size: 14px; }
+  .tag { border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 900; letter-spacing: .04em; }
+  .tag.mods { background: var(--pink); color: #fff; }
+  .tag.client { background: #ffffff22; }
+  .result { text-align: right; min-width: 260px; }
+  .grade { font-size: 64px; font-weight: 900; line-height: 1; color: var(--meh); text-shadow: 0 0 24px #ffcc3355; }
+  .acc { font-size: 34px; font-weight: 900; margin-top: 4px; }
+  .counts { display: flex; gap: 10px; justify-content: flex-end; margin-top: 10px; font-weight: 800; }
+  .counts span { background: #0006; padding: 4px 10px; border-radius: 8px; }
+  .combo { color: var(--muted); margin-top: 8px; font-weight: 700; }
+
+  /* bloques */
+  section { margin-top: 28px; }
+  h2 { font-size: 22px; font-weight: 900; margin: 0 0 14px; display: flex; align-items: baseline; gap: 12px; }
+  h2 small { color: var(--muted); font-size: 14px; font-weight: 600; }
+  .panel { background: var(--panel); border-radius: var(--radius); padding: 20px; }
+  .grid2 { display: grid; grid-template-columns: 1.35fr 1fr; gap: 20px; }
+
+  /* timeline */
+  .legend { display: flex; gap: 16px; font-size: 13px; color: var(--muted); font-weight: 700; margin-top: 10px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  svg text { fill: var(--dim); font: 600 11px Nunito, sans-serif; }
+
+  /* tiles */
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 16px; }
+  .tile { background: var(--card); border-radius: 12px; padding: 12px 14px; }
+  .tile .k { color: var(--muted); font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
+  .tile .v { font-size: 24px; font-weight: 900; margin-top: 2px; }
+  .tile .s { color: var(--dim); font-size: 12px; font-weight: 600; }
+
+  /* patrones */
+  .bar { display: grid; grid-template-columns: 110px 1fr 70px; gap: 12px; align-items: center; margin: 10px 0; font-weight: 700; font-size: 14px; }
+  .bar .track { height: 10px; background: var(--card); border-radius: 999px; overflow: hidden; }
+  .bar .fill { height: 100%; border-radius: 999px; }
+  .bar .n { color: var(--muted); text-align: right; font-size: 13px; }
+
+  /* conclusiones */
+  .findings { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+  .finding { background: var(--card); border-radius: 12px; padding: 16px 18px; border-left: 4px solid var(--dim); }
+  .finding.alta { border-color: var(--miss); } .finding.media { border-color: var(--meh); } .finding.baja { border-color: var(--great); }
+  .finding .sev { font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .finding.alta .sev { color: var(--miss); } .finding.media .sev { color: var(--meh); } .finding.baja .sev { color: var(--great); }
+  .finding h3 { margin: 4px 0 6px; font-size: 17px; font-weight: 900; }
+  .finding p { margin: 0; color: #cfc8dc; font-size: 14px; line-height: 1.45; }
+  .finding .tip { margin-top: 10px; color: var(--pink); font-weight: 700; font-size: 14px; }
+
+  /* filtros */
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+  .filter { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px; font-weight: 700; font-size: 14px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+  .filter.set { color: var(--text); border-color: #ff66aa55; }
+  .filter.set b { color: var(--pink); }
+
+  /* recomendaciones */
+  .focus { margin-top: 26px; }
+  .focus-h { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .focus-h h3 { margin: 0; font-size: 19px; font-weight: 900; }
+  .focus-h .target { color: var(--muted); font-weight: 700; font-size: 14px; }
+  .maps { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .map { position: relative; display: grid; grid-template-columns: 104px 1fr auto auto; background: var(--card); border-radius: 12px; overflow: hidden; transition: background .15s; }
+  .map:hover { background: var(--card-hi); }
+  .map .cv { background-size: cover; background-position: center; position: relative; min-height: 104px; }
+  .map .play { position: absolute; inset: 0; display: grid; place-items: center; background: #0007; opacity: 0; transition: opacity .15s; font-size: 28px; cursor: pointer; }
+  .map:hover .play { opacity: 1; }
+  .map .info { padding: 12px 14px; min-width: 0; }
+  .map .t { font-weight: 900; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .map .a { color: #cfc8dc; font-weight: 700; font-size: 13px; }
+  .map .v { color: var(--muted); font-size: 13px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .map .badges { display: flex; gap: 6px; margin-top: 8px; align-items: center; }
+  .owned { background: #88dd5522; color: var(--ok); }
+  .ranked { background: #88dd5522; color: var(--ok); }
+  .map .mid { padding: 12px 14px; text-align: right; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+  .map .fit { color: var(--pink); font-weight: 900; font-size: 18px; }
+  .map .by { color: var(--dim); font-size: 12px; font-weight: 600; }
+  .map .by b { color: var(--muted); }
+  .map .stats { padding: 10px 16px 10px 14px; border-left: 1px solid var(--line); display: grid; grid-template-columns: auto auto; gap: 2px 10px; align-content: center; font-size: 13px; font-weight: 800; }
+  .map .stats span { color: var(--dim); font-size: 11px; font-weight: 800; }
+  .map .actions { position: absolute; right: 120px; bottom: 10px; display: flex; gap: 6px; opacity: 0; transition: opacity .15s; }
+  .map:hover .actions { opacity: 1; }
+  .map .actions a { background: #0006; border-radius: 8px; padding: 4px 8px; font-size: 12px; font-weight: 800; color: var(--muted); }
+  .map .actions a:hover { color: var(--pink); }
+
+  /* visor */
+  .viewer { display: grid; grid-template-columns: 1fr 340px; gap: 20px; }
+  .stage { position: relative; border-radius: var(--radius); overflow: hidden; background: #000; }
+  .stage .bg { position: absolute; inset: 0; background-size: cover; background-position: center; filter: brightness(.18) blur(2px); transform: scale(1.03); }
+  .stage canvas { position: relative; display: block; width: 100%; }
+  .stage .bigplay { position: absolute; inset: 0; display: grid; place-items: center; cursor: pointer; }
+  .stage .bigplay span { width: 84px; height: 84px; border-radius: 50%; background: var(--pink); display: grid; place-items: center; font-size: 34px; box-shadow: 0 8px 30px #ff66aa66; padding-left: 6px; }
+  .controls { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  .btn { background: var(--card); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 8px 12px; font: 800 14px Nunito, sans-serif; cursor: pointer; }
+  .btn:hover { border-color: #ff66aa77; }
+  .btn.pri { background: var(--pink); border-color: var(--pink); color: #fff; min-width: 44px; }
+  .btn.on { color: var(--pink); border-color: #ff66aa99; background: var(--pink-soft); }
+  .seg { display: flex; gap: 4px; }
+  .clock { font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 110px; }
+  .scrub { position: relative; height: 34px; margin-top: 12px; background: var(--card); border-radius: 10px; cursor: pointer; overflow: hidden; }
+  .scrub i { position: absolute; top: 6px; bottom: 6px; width: 2px; border-radius: 2px; }
+  .scrub .head { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; box-shadow: 0 0 8px #fff; }
+  .scrub .prog { position: absolute; left: 0; top: 0; bottom: 0; background: #ff66aa1f; }
+  .vol { accent-color: var(--pink); width: 90px; }
+  .errs { background: var(--panel); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; max-height: 640px; }
+  .errs h3 { margin: 0 0 10px; font-size: 17px; font-weight: 900; }
+  .errs .list { overflow-y: auto; margin-top: 10px; padding-right: 4px; }
+  .err { display: grid; grid-template-columns: 54px 1fr; gap: 10px; padding: 9px 10px; border-radius: 10px; cursor: pointer; align-items: center; }
+  .err:hover, .err.cur { background: var(--card-hi); }
+  .err .tm { color: var(--muted); font-weight: 800; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .err .w { font-weight: 800; font-size: 14px; }
+  .err .d { color: var(--muted); font-size: 12px; font-weight: 600; }
+  .hint { color: var(--dim); font-size: 12px; font-weight: 600; margin-top: 8px; }
+  #timeline { cursor: pointer; }
+  .skinbox { position: relative; }
+  .skinbox b { color: var(--pink); max-width: 120px; display: inline-block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+  .menu { position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 20; width: 320px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px; box-shadow: 0 12px 40px #000a; display: none; }
+  .menu.open { display: block; }
+  .menu .grp { color: var(--dim); font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: .06em; padding: 8px 10px 4px; }
+  .menu button { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--text); font: 700 14px Nunito, sans-serif; padding: 8px 10px; border-radius: 8px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .menu button:hover { background: var(--card-hi); }
+  .menu button.on { color: var(--pink); }
+  .menu label { display: flex; gap: 8px; align-items: center; padding: 8px 10px; font-weight: 700; font-size: 14px; cursor: pointer; }
+  .menu .local { max-height: 180px; overflow-y: auto; }
+  .stage.drag::after { content: 'Soltá tu skin (.osk)'; position: absolute; inset: 0; display: grid; place-items: center; background: #ff66aa33; border: 3px dashed var(--pink); border-radius: var(--radius); font-weight: 900; font-size: 22px; }
+  .toast { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); background: #000c; padding: 8px 14px; border-radius: 999px; font-weight: 800; font-size: 14px; pointer-events: none; transition: opacity .3s; }
+
+  footer { color: var(--dim); text-align: center; padding: 40px 0; font-size: 13px; }
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <div class="logo"><i>●</i>osu!<span>coach</span></div>
+  <div class="tabs">
+    <a class="on" href="#">Analizar replay</a>
+    <a href="#">Análisis completo</a>
+    <a href="#">Mapas parecidos</a>
+  </div>
+  <div class="drop">⬆ Soltá un replay (.osr) acá</div>
+</div></nav>
+
+<main class="wrap" id="app"></main>
+<footer>maqueta con datos reales · osu!coach (nombre provisorio)</footer>
+
+<script src="demo-data.js"></script>
+<script src="viewer.js"></script>
+<script src="skin.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js" async></script>
+<script>
+const D = window.DEMO, A = D.analysis;
+const $ = (s) => document.querySelector(s);
+const f1 = (n) => n.toFixed(1), f2 = (n) => n.toFixed(2);
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
+const cover = (set, kind = 'cover') => set ? `https://assets.ppy.sh/beatmaps/${set}/covers/${kind}.jpg` : '';
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// Color de estrellas aproximado al espectro de osu!
+function starColor(s) {
+  const stops = [[1, '#4290fb'], [2, '#4fc0ff'], [2.5, '#4fffd5'], [3.3, '#7cff4f'], [4.2, '#f6f05c'], [4.9, '#ff8068'], [5.8, '#ff4e6f'], [6.7, '#c645b8'], [7.7, '#6563de'], [9, '#18158e']];
+  let c = stops[0][1];
+  for (const [v, col] of stops) if (s >= v) c = col;
+  return c;
+}
+const starBadge = (s) => `<span class="star" style="background:${starColor(s)};color:${s >= 6.5 ? '#fff' : '#111'}">★ ${f2(s)}</span>`;
+function grade(acc, misses) {
+  if (acc === 1) return 'SS';
+  if (acc > 0.95 && misses === 0) return 'S';
+  if (acc > 0.9) return 'A';
+  if (acc > 0.8) return 'B';
+  return acc > 0.7 ? 'C' : 'D';
+}
+
+const [artist, rest] = A.map.title.split(' - ');
+const title = rest.replace(/ \[[^\]]*\]$/, ''), version = rest.match(/\[([^\]]*)\]$/)?.[1];
+const sc = A.score;
+
+let html = `
+<div class="hero">
+  <div class="bg" style="background-image:url('${cover(A.setId)}')"></div>
+  <div class="in">
+    <div class="thumb" style="background-image:url('${cover(A.setId, 'list@2x')}')"></div>
+    <div>
+      <h1>${esc(title)}</h1>
+      <div class="artist">${esc(artist)}</div>
+      <div class="ver">[${esc(version)}] <small>mapeado por ${esc(A.map.mapper)}</small></div>
+      <div class="chips">
+        ${starBadge(A.map.stars)}
+        <span class="chip"><b>BPM</b>${A.map.bpm}</span>
+        <span class="chip"><b>AR</b>${f1(A.map.ar)}</span>
+        <span class="chip"><b>OD</b>${f1(A.map.od)}</span>
+        <span class="chip"><b>CS</b>${f1(A.map.cs)}</span>
+        <span class="chip"><b>NOTAS</b>${A.map.objects}</span>
+        <span class="tag mods">${A.map.mods}</span>
+        <span class="tag client">${A.client.toUpperCase()}</span>
+      </div>
+    </div>
+    <div class="result">
+      <div class="grade">${grade(sc.accuracy, sc.misses)}</div>
+      <div class="acc">${(sc.accuracy * 100).toFixed(2)}%</div>
+      <div class="counts">
+        <span style="color:var(--great)">${sc.count300}</span>
+        <span style="color:var(--ok)">${sc.count100}</span>
+        <span style="color:var(--meh)">${sc.count50}</span>
+        <span style="color:var(--miss)">${sc.misses}✕</span>
+      </div>
+      <div class="combo">combo ${sc.maxCombo}x / ${sc.fullCombo}x · ${esc(sc.player)}</div>
+    </div>
+  </div>
+</div>
+
+<section>
+  <h2>Tu replay <small>mirá cada error en cámara lenta</small></h2>
+  <div class="viewer">
+    <div>
+      <div class="stage">
+        <div class="bg" style="background-image:url('${cover(A.setId)}')"></div>
+        <canvas id="cv"></canvas>
+        <div class="bigplay" id="bigplay"><span>▶</span></div>
+      </div>
+      <div class="scrub" id="scrub"><div class="prog" id="prog"></div><div class="head" id="head"></div></div>
+      <div class="controls">
+        <button class="btn pri" id="pp">▶</button>
+        <button class="btn" id="prevE" title="Error anterior (A)">◀ error</button>
+        <button class="btn" id="nextE" title="Error siguiente (D)">error ▶</button>
+        <span class="clock" id="clock">0:00</span>
+        <div class="seg" id="speeds">${[0.25, 0.5, 0.75, 1].map((s) => `<button class="btn${s === 1 ? ' on' : ''}" data-s="${s}">${s}x</button>`).join('')}</div>
+        <div class="skinbox">
+          <button class="btn" id="skinBtn">🎨 Skin: <b id="skinName">por defecto</b></button>
+          <div class="menu" id="skinMenu">
+            <div class="grp">Tus skins de osu!</div>
+            <div class="local" id="skinLocal"><button disabled>Buscando…</button></div>
+            <div class="grp">Cargar otro</div>
+            <button id="skinFolder">📁 Elegir carpeta del skin…</button>
+            <button id="skinOsk">📦 Abrir archivo .osk…</button>
+            <button id="skinDefault">✨ Aspecto por defecto</button>
+            <label><input type="checkbox" id="skinColors" checked> Usar colores de combo del skin</label>
+          </div>
+          <input type="file" id="skinDirInput" webkitdirectory hidden>
+          <input type="file" id="skinOskInput" accept=".osk,.zip" hidden>
+        </div>
+        <span style="margin-left:auto;color:var(--muted);font-weight:800">🔊</span><input class="vol" id="vol" type="range" min="0" max="1" step="0.05" value="0.35">
+      </div>
+      <div class="hint">Espacio: play/pausa · ← →: 2 segundos · A / D: error anterior / siguiente · la ✕ y la línea punteada muestran dónde tocaste</div>
+    </div>
+    <div class="errs">
+      <h3>Errores</h3>
+      <div class="seg" id="efilter">
+        <button class="btn on" data-f="miss">Misses</button><button class="btn" data-f="meh">100 / 50</button><button class="btn" data-f="sb">Sliders</button>
+      </div>
+      <div class="list" id="elist"></div>
+    </div>
+  </div>
+</section>
+
+<section class="grid2">
+  <div class="panel">
+    <h2>Tus errores a lo largo del mapa <small>cada marca es una nota que no fue 300</small></h2>
+    <div id="timeline"></div>
+    <div class="legend">
+      <span><i style="background:var(--ok)"></i>100</span><span><i style="background:var(--meh)"></i>50</span>
+      <span><i style="background:var(--miss)"></i>miss</span><span><i style="background:var(--break)"></i>slider roto</span>
+      <span><i style="background:#ffffff22"></i>streams</span>
+    </div>
+    <div class="tiles">
+      <div class="tile"><div class="k">Unstable rate</div><div class="v">${f1(A.timing.unstableRate)}</div><div class="s">qué tan parejo tocás</div></div>
+      <div class="tile"><div class="k">Error medio</div><div class="v">${A.timing.meanError > 0 ? '+' : ''}${f1(A.timing.meanError)} ms</div><div class="s">${A.timing.meanError < 0 ? 'tocás temprano' : 'tocás tarde'}</div></div>
+      <div class="tile"><div class="k">Misses de aim</div><div class="v">${A.missKinds.aim ?? 0}/${A.simulated.misses}</div><div class="s">cursor fuera del círculo</div></div>
+      <div class="tile"><div class="k">Sliders rotos</div><div class="v">${A.simulated.sliderBreaks}</div><div class="s">tecla o cursor</div></div>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Por tipo de patrón <small>% de notas con error</small></h2>
+    <div id="kinds"></div>
+  </div>
+</section>
+
+<section>
+  <h2>Qué te falló <small>${A.findings.length} cosas para trabajar</small></h2>
+  <div class="findings">
+    ${A.findings.map((f) => `
+      <div class="finding ${f.severity}">
+        <div class="sev">${{ alta: 'prioridad alta', media: 'prioridad media', baja: 'detalle', info: 'dato' }[f.severity]}</div>
+        <h3>${esc(f.title)}</h3>
+        <p>${esc(f.detail)}</p>
+        ${f.tip ? `<div class="tip">→ ${esc(f.tip)}</div>` : ''}
+      </div>`).join('')}
+  </div>
+</section>
+
+<section>
+  <h2>Mapas para practicar <small>elegidos según lo que te falló, un poco más fáciles que este</small></h2>
+  <div class="filters">
+    <div class="filter set">★ <b>4.5 – 6.5</b></div><div class="filter">AR —</div><div class="filter">CS —</div>
+    <div class="filter">BPM —</div><div class="filter">Duración —</div><div class="filter">Fecha —</div>
+    <div class="filter set"><b>Ranked</b></div><div class="filter">Solo los que tengo</div>
+  </div>
+  ${D.sections.map((s) => `
+    <div class="focus">
+      <div class="focus-h"><h3>${esc(s.label)}</h3><span class="target">apuntá a ★${f1(s.target.stars)} · ~${Math.round(s.target.bpm)} BPM</span></div>
+      <div class="maps">${s.maps.map(mapCard).join('')}</div>
+    </div>`).join('')}
+</section>`;
+$('#app').innerHTML = html;
+
+function mapCard(m) {
+  const year = m.rankedDate ? m.rankedDate.slice(0, 4) : '';
+  return `
+  <div class="map">
+    <div class="cv" style="background-image:url('${cover(m.setId, 'list@2x')}')">
+      <div class="play" data-set="${m.setId}" title="Escuchar">▶</div>
+    </div>
+    <div class="info">
+      <div class="t">${esc(m.title)}</div>
+      <div class="a">${esc(m.artist)}</div>
+      <div class="v">[${esc(m.version)}]</div>
+      <div class="badges">${starBadge(m.stars)}<span class="tag ranked">RANKED ${year}</span>${m.owned ? '<span class="tag owned">✓ LO TENÉS</span>' : ''}</div>
+    </div>
+    <div class="mid">
+      <div class="fit">${Math.round(m.fit * 100)}% encaja</div>
+      <div class="by">mapeado por <b>${esc(m.creator)}</b></div>
+      <div class="by">${mmss(m.length)} · ${Math.round(m.bpm)} BPM</div>
+    </div>
+    <div class="stats"><span>AR</span>${f1(m.ar)}<span>CS</span>${f1(m.cs)}<span>OD</span>${f1(m.od)}<span>HP</span>${f1(m.hp)}</div>
+    <div class="actions">
+      <a href="https://osu.ppy.sh/b/${m.beatmapId}" target="_blank">abrir en osu!</a>
+      <a href="osu://b/${m.beatmapId}">osu!direct</a>
+      <a href="#">parecidos</a>
+    </div>
+  </div>`;
+}
+
+// Línea de tiempo de errores
+(function timeline() {
+  const W = 760, H = 150, pad = 24;
+  const o = A.objects, t0 = o[0].t, t1 = o[o.length - 1].t;
+  const x = (t) => pad + (W - 2 * pad) * (t - t0) / (t1 - t0 || 1);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%">`;
+  // streams de fondo
+  for (const n of o) if (n.kind === 'stream largo' || n.kind === 'burst') svg += `<rect x="${x(n.t)}" y="10" width="2" height="${H - 40}" fill="#ffffff0d"/>`;
+  // densidad de errores (ventanas de 4 s)
+  const bins = Math.ceil((t1 - t0) / 4000) || 1, cnt = new Array(bins).fill(0);
+  for (const n of o) if (n.result !== 300) cnt[Math.min(bins - 1, Math.floor((n.t - t0) / 4000))]++;
+  const max = Math.max(1, ...cnt);
+  let path = `M ${x(t0)} ${H - 30}`;
+  cnt.forEach((c, i) => { path += ` L ${x(t0 + (i + .5) * 4000)} ${H - 30 - (c / max) * 70}`; });
+  path += ` L ${x(t1)} ${H - 30} Z`;
+  svg += `<path d="${path}" fill="#ff66aa22" stroke="#ff66aa88" stroke-width="1.5"/>`;
+  // marcas
+  for (const n of o) {
+    const col = n.result === 0 ? 'var(--miss)' : n.result === 50 ? 'var(--meh)' : n.result === 100 ? 'var(--ok)' : null;
+    if (col) svg += `<rect x="${x(n.t) - 1}" y="${n.result === 0 ? 10 : 20}" width="${n.result === 0 ? 3 : 2}" height="${n.result === 0 ? 24 : 12}" rx="1" fill="${col}"/>`;
+    if (n.sliderBreak) svg += `<circle cx="${x(n.t)}" cy="44" r="3" fill="var(--break)"/>`;
+  }
+  // eje
+  svg += `<line x1="${pad}" x2="${W - pad}" y1="${H - 30}" y2="${H - 30}" stroke="#2f2a3a"/>`;
+  for (let s = Math.ceil(t0 / 30000) * 30000; s <= t1; s += 30000) svg += `<text x="${x(s)}" y="${H - 12}" text-anchor="middle">${mmss(s / 1000)}</text>`;
+  svg += `<line id="tlhead" x1="-10" x2="-10" y1="6" y2="${H - 30}" stroke="#fff" stroke-width="1.5" opacity=".8"/>`;
+  $('#timeline').innerHTML = svg + '</svg>';
+  window.TL = { W, pad, t0, t1, x };
+})();
+
+// Barras por patrón
+(function kinds() {
+  const k = A.byKind, max = Math.max(...Object.values(k).map((g) => g.badRate), 1);
+  $('#kinds').innerHTML = Object.entries(k).filter(([, g]) => g.n).map(([name, g]) => {
+    const col = g.badRate >= max * 0.8 ? 'var(--miss)' : g.badRate >= max * 0.5 ? 'var(--meh)' : 'var(--great)';
+    return `<div class="bar"><div>${name}</div><div class="track"><div class="fill" style="width:${(g.badRate / max) * 100}%;background:${col}"></div></div><div class="n">${g.badRate}% · ${g.n}</div></div>`;
+  }).join('') + `<p style="color:var(--muted);font-size:13px;margin-top:16px">En la segunda mitad de los streams largos: <b style="color:var(--miss)">${A.streamHalf.final.badRate}%</b> de errores, contra <b style="color:var(--great)">${A.streamHalf.inicio.badRate}%</b> en la primera.</p>`;
+})();
+
+// ---------- Visor de replay ----------
+(function setupViewer() {
+  const V = D.viewer, objs = V.objects;
+  const fmt = (ms) => { const s = Math.max(0, ms) / 1000; return `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`; };
+  const t0 = objs[0].t - 1500, t1 = Math.max(...objs.map((o) => o.end ?? o.t)) + 1500;
+  const pp = $('#pp'), big = $('#bigplay');
+  const viewer = new ReplayViewer($('#cv'), V, {
+    audioSrc: V.audio,
+    onState: (on) => { pp.textContent = on ? '❚❚' : '▶'; },
+    onTime: (t) => {
+      big.style.display = !viewer?.playing && t <= (viewer?.start ?? t0) + 1 ? '' : 'none'; // solo antes de empezar
+      const p = Math.max(0, Math.min(1, (t - t0) / (t1 - t0)));
+      $('#head').style.left = `${p * 100}%`; $('#prog').style.width = `${p * 100}%`;
+      $('#clock').textContent = `${fmt(t)} / ${fmt(t1)}`;
+      const tl = document.getElementById('tlhead');
+      if (tl && TL) { const xx = TL.x(Math.max(TL.t0, Math.min(TL.t1, t))); tl.setAttribute('x1', xx); tl.setAttribute('x2', xx); }
+    },
+  });
+  window.viewer = viewer;
+  pp.onclick = () => viewer.toggle();
+  big.onclick = () => viewer.play();
+  $('#cv').onclick = () => viewer.toggle();
+  $('#vol').oninput = (e) => viewer.setVolume(Number(e.target.value));
+  $('#speeds').onclick = (e) => {
+    const b = e.target.closest('[data-s]'); if (!b) return;
+    viewer.setSpeed(Number(b.dataset.s));
+    $('#speeds').querySelectorAll('.btn').forEach((x) => x.classList.toggle('on', x === b));
+  };
+
+  // barra con marcas de errores
+  const scrub = $('#scrub');
+  for (const o of objs) {
+    if (o.result === undefined || o.result === 300) continue;
+    const i = document.createElement('i');
+    i.style.left = `${((o.t - t0) / (t1 - t0)) * 100}%`;
+    i.style.background = o.result === 0 ? 'var(--miss)' : o.result === 50 ? 'var(--meh)' : 'var(--ok)';
+    if (o.result !== 0) { i.style.top = '12px'; i.style.bottom = '12px'; }
+    scrub.appendChild(i);
+  }
+  scrub.onclick = (e) => {
+    const r = scrub.getBoundingClientRect();
+    viewer.seek(t0 + ((e.clientX - r.left) / r.width) * (t1 - t0));
+  };
+  // la línea de tiempo de abajo también lleva al visor
+  $('#timeline').onclick = (e) => {
+    const svg = e.currentTarget.querySelector('svg'), r = svg.getBoundingClientRect();
+    const vx = ((e.clientX - r.left) / r.width) * TL.W;
+    const t = TL.t0 + ((vx - TL.pad) / (TL.W - 2 * TL.pad)) * (TL.t1 - TL.t0);
+    goTo(t);
+  };
+
+  // lista de errores
+  const R = V.radius;
+  const entries = objs.filter((o) => o.result !== undefined && (o.result !== 300 || o.sliderBreak)).map((o) => {
+    let w, d, f;
+    if (o.result === 0) {
+      f = 'miss'; w = `<span style="color:var(--miss)">Miss</span> · ${o.kind}`;
+      if (o.missKind === 'aim' && o.hit) d = `tocaste a tiempo pero ${Math.max(1, Math.round(Math.hypot(o.hit.x - o.x, o.hit.y - o.y) - R))} px afuera del círculo`;
+      else if (o.missKind === 'temprano') d = 'tocaste demasiado temprano';
+      else d = 'no tocaste la nota';
+    } else if (o.result === 100 || o.result === 50) {
+      f = 'meh'; w = `<span style="color:${o.result === 100 ? 'var(--ok)' : 'var(--meh)'}">${o.result}</span> · ${o.kind}`;
+      d = o.err == null ? (o.type === 'slider' ? 'perdiste parte del slider' : '') : `${Math.abs(o.err)} ms ${o.err > 0 ? 'tarde' : 'temprano'}`;
+    } else { f = 'sb'; w = `<span style="color:var(--break)">Slider roto</span> · ${o.kind}`; d = 'soltaste la tecla o el cursor se salió'; }
+    if (o.sliderBreak && f !== 'sb') d += ' · slider roto';
+    return { o, f, w, d, sb: o.sliderBreak };
+  });
+  let filter = 'miss';
+  const list = $('#elist');
+  const shown = () => entries.filter((e) => e.f === filter || (filter === 'sb' && e.sb));
+  function render() {
+    list.innerHTML = shown().map((e, i) => `<div class="err" data-i="${entries.indexOf(e)}"><div class="tm">${fmt(e.o.t).replace(/\.\d$/, '')}</div><div><div class="w">${e.w}</div><div class="d">${e.d}</div></div></div>`).join('')
+      || '<div class="d" style="color:var(--muted);padding:10px">Nada por acá 🎉</div>';
+  }
+  render();
+  $('#efilter').onclick = (e) => {
+    const b = e.target.closest('[data-f]'); if (!b) return;
+    filter = b.dataset.f; render();
+    $('#efilter').querySelectorAll('.btn').forEach((x) => x.classList.toggle('on', x === b));
+  };
+  list.onclick = (e) => {
+    const it = e.target.closest('.err'); if (!it) return;
+    list.querySelectorAll('.err').forEach((x) => x.classList.toggle('cur', x === it));
+    goTo(entries[Number(it.dataset.i)].o.t);
+  };
+  function goTo(t) {
+    viewer.seek(t - 1200);
+    document.querySelector('.viewer').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    viewer.play();
+  }
+  const jump = (dir) => {
+    const now = viewer.now() + 1200; // posición "del error" actual
+    const errs = shown().map((e) => e.o.t);
+    const target = dir > 0 ? errs.find((t) => t > now + 50) : [...errs].reverse().find((t) => t < now - 50);
+    if (target != null) goTo(target);
+  };
+  $('#prevE').onclick = () => jump(-1);
+  $('#nextE').onclick = () => jump(1);
+
+  // ---------- Skins ----------
+  const menu = $('#skinMenu'), stage = document.querySelector('.stage');
+  const toast = (msg) => {
+    let el = stage.querySelector('.toast');
+    if (!el) { el = document.createElement('div'); el.className = 'toast'; stage.appendChild(el); }
+    el.textContent = msg; el.style.opacity = 1;
+    clearTimeout(el._t); el._t = setTimeout(() => (el.style.opacity = 0), 2200);
+  };
+  async function applySkin(promise, label) {
+    menu.classList.remove('open');
+    toast(`Cargando ${label}…`);
+    try {
+      const skin = await promise;
+      viewer.setSkin(skin, $('#skinColors').checked);
+      $('#skinName').textContent = cleanName(skin.name);
+      $('#skinBtn').title = skin.name.trim();
+      toast(`Skin: ${cleanName(skin.name)}`);
+      OsuSkin.save(skin).catch(() => {});
+      markLocal(skin.name);
+    } catch (e) { toast(`No pude cargar el skin (${e.message})`); }
+  }
+  // Los nombres de skin suelen tener guiones y espacios de relleno: "-         《HT》 Walnut 1.0 『clrs』"
+  function cleanName(n) { return n.replace(/^[\s\-#!+]+|[\s\-#+]+$/g, '').replace(/\s{2,}/g, ' ') || n.trim(); }
+  function markLocal(name) {
+    menu.querySelectorAll('#skinLocal button').forEach((b) => b.classList.toggle('on', b.dataset.name?.trim() === name?.trim()));
+  }
+  $('#skinBtn').onclick = (e) => { e.stopPropagation(); menu.classList.toggle('open'); };
+  document.addEventListener('click', (e) => { if (!e.target.closest('.skinbox')) menu.classList.remove('open'); });
+  $('#skinFolder').onclick = () => $('#skinDirInput').click();
+  $('#skinOsk').onclick = () => $('#skinOskInput').click();
+  $('#skinDirInput').onchange = (e) => e.target.files.length && applySkin(OsuSkin.fromFileList(e.target.files), 'skin');
+  $('#skinOskInput').onchange = (e) => e.target.files[0] && applySkin(OsuSkin.fromOsk(e.target.files[0]), e.target.files[0].name);
+  $('#skinDefault').onclick = () => {
+    viewer.setSkin(null); $('#skinName').textContent = 'por defecto'; menu.classList.remove('open');
+    OsuSkin.clearSaved().catch(() => {}); markLocal(null);
+  };
+  $('#skinColors').onchange = (e) => viewer.skin && viewer.setSkin(viewer.skin, e.target.checked);
+  // arrastrar un .osk sobre el visor
+  stage.addEventListener('dragover', (e) => { e.preventDefault(); stage.classList.add('drag'); });
+  stage.addEventListener('dragleave', () => stage.classList.remove('drag'));
+  stage.addEventListener('drop', (e) => {
+    e.preventDefault(); stage.classList.remove('drag');
+    const f = [...e.dataTransfer.files].find((x) => /\.(osk|zip)$/i.test(x.name));
+    if (f) applySkin(OsuSkin.fromOsk(f), f.name); else toast('Soltá un archivo .osk');
+  });
+  // skins de tu carpeta de osu! (solo cuando corre en tu PC)
+  fetch('/local-skins/').then((r) => (r.ok ? r.json() : Promise.reject())).then(({ skins }) => {
+    $('#skinLocal').innerHTML = skins.map((n) => `<button data-name="${esc(n)}" title="${esc(n.trim())}">${esc(cleanName(n))}</button>`).join('') || '<button disabled>No hay skins</button>';
+    $('#skinLocal').onclick = (e) => {
+      const b = e.target.closest('button[data-name]');
+      if (b) applySkin(OsuSkin.fromUrl(`/local-skins/${encodeURIComponent(b.dataset.name)}/`), b.dataset.name.trim());
+    };
+    markLocal(viewer.skin?.name);
+  }).catch(() => { $('#skinLocal').innerHTML = '<button disabled>Disponible en la app de escritorio</button>'; });
+  // último skin usado
+  OsuSkin.loadSaved().then((skin) => {
+    if (!skin) return;
+    viewer.setSkin(skin, $('#skinColors').checked);
+    $('#skinName').textContent = cleanName(skin.name);
+    $('#skinBtn').title = skin.name.trim();
+    markLocal(skin.name);
+  }).catch(() => {});
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.code === 'Space') { e.preventDefault(); viewer.toggle(); }
+    else if (e.key === 'ArrowLeft') viewer.seek(viewer.now() - 2000);
+    else if (e.key === 'ArrowRight') viewer.seek(viewer.now() + 2000);
+    else if (e.key.toLowerCase() === 'a') jump(-1);
+    else if (e.key.toLowerCase() === 'd') jump(1);
+  });
+})();
+
+// Preview de audio
+let audio;
+document.addEventListener('click', (e) => {
+  const p = e.target.closest('.play');
+  if (!p) return;
+  if (audio) { audio.pause(); document.querySelectorAll('.play').forEach((b) => (b.textContent = '▶')); }
+  if (audio?.dataset.set === p.dataset.set) { audio = null; return; }
+  audio = new Audio(`https://b.ppy.sh/preview/${p.dataset.set}.mp3`);
+  audio.dataset.set = p.dataset.set; audio.volume = 0.4; audio.play(); p.textContent = '❚❚';
+});
+</script>
+</body>
+</html>

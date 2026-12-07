@@ -1,0 +1,41 @@
+// Arma la carpeta dist/ lista para publicar (Cloudflare Pages / GitHub Pages):
+// la página + la base de mapas compacta (data/maps.json) + config.js con la dirección del Worker.
+// Uso: node tools/export-site.js [url del worker]
+//   ej: node tools/export-site.js https://osu-coach-api.tunombre.workers.dev
+import { readFile, writeFile, mkdir, copyFile, rm } from 'node:fs/promises';
+import { toRow, makeData, SITE_FILES, HEADERS } from './map-rows.js';
+
+const api = (process.argv[2] || '').replace(/\/$/, '');
+const root = new URL('../', import.meta.url);
+const dist = new URL('../dist/', import.meta.url);
+const load = async (f) => { try { return JSON.parse(await readFile(new URL(`cache/${f}`, root), 'utf8')); } catch { return {}; } };
+
+await rm(dist, { recursive: true, force: true });
+await mkdir(new URL('data/', dist), { recursive: true });
+
+// 1) archivos de la página
+for (const f of SITE_FILES) {
+  await copyFile(new URL(`web/${f}`, root), new URL(f, dist));
+}
+await writeFile(new URL('config.js', dist), `window.COACH_API = ${JSON.stringify(api)};\n`);
+// index.html carga config.js antes que app.js
+const html = (await readFile(new URL('index.html', dist), 'utf8')).replace('<script src="lib.js"></script>', '<script src="config.js"></script>\n<script src="lib.js"></script>');
+await writeFile(new URL('index.html', dist), html);
+// Cabeceras de caché para Cloudflare Pages
+await writeFile(new URL('_headers', dist), HEADERS);
+// Lista de archivos de la página: la actualización automática (tools/update-maps.js) los vuelve a publicar tal cual.
+await writeFile(new URL('files.json', dist), JSON.stringify([...SITE_FILES, 'config.js']));
+
+// 2) base de mapas: columnas fijas para que pese poco
+const ranked = await load('ranked-maps.json');
+const pp = await load('pp.json');
+const apiList = (await load('ranked-list.json')).maps ?? {};
+const rows = [];
+for (const m of Object.values(ranked)) {
+  if (!m || m.skip) continue;
+  rows.push(toRow(m, pp[m.md5], apiList[m.beatmapId]?.stars));
+}
+const data = makeData(rows);
+const text = JSON.stringify(data);
+await writeFile(new URL('data/maps.json', dist), text);
+console.log(`dist/ listo · ${rows.length} mapas · maps.json ${(text.length / 1e6).toFixed(1)} MB${api ? ` · API ${api}` : ' · (sin URL de Worker todavía)'}`);

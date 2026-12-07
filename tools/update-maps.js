@@ -1,0 +1,124 @@
+// Actualización automática de la base publicada (la corre GitHub Actions: .github/workflows/update-maps.yml).
+// No necesita cache/: parte de la base que ya está publicada en la página y le suma solo lo nuevo.
+//   1) Baja data/maps.json y los archivos de la página publicada (así no pisa el código con uno viejo).
+//   2) Pregunta a la API de osu!: ranked recientes, loved, qualified y pending (4.5★–8★).
+//   3) Baja los .osu nuevos o cambiados (qualified/pending editados), calcula huella y pp.
+//      Saca los qualified/pending que se fueron a graveyard y actualiza el estado de los que cambiaron.
+//   4) Deja todo en dist/ listo para `npx wrangler deploy`. Si no cambió nada, avisa (changed=false).
+//
+// Uso: node tools/update-maps.js <url de la página> [--max-new 2500] [--min 4.5] [--max 8] [--out dist]
+// Necesita OSU_CLIENT_ID y OSU_CLIENT_SECRET (variables de entorno o .env).
+import { writeFile, mkdir, rm, appendFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
+import { BeatmapDecoder } from 'osu-parsers';
+import { api, downloadOsu } from '../src/osuApi.js';
+import { fingerprint } from '../src/fingerprint.js';
+import { mapPp } from '../src/pp.js';
+import { toRow, makeData, FIELDS, SITE_FILES, HEADERS } from './map-rows.js';
+
+const argv = process.argv.slice(2);
+const site = (argv.find((a) => /^https?:/.test(a)) || 'https://osu-coach.osucoach.workers.dev').replace(/\/$/, '');
+const opt = (k, d) => { const i = argv.indexOf(`--${k}`); return i >= 0 ? argv[i + 1] : d; };
+const MIN = Number(opt('min', 4.5)), MAX = Number(opt('max', 8)), MAX_NEW = Number(opt('max-new', 2500));
+const dist = pathToFileURL(resolve(opt('out', 'dist')) + '/');
+const VOLATILE = new Set(['qualified', 'pending', 'wip']);
+const t0 = Date.now();
+
+const get = async (path, as = 'text') => {
+  const r = await fetch(`${site}/${path}`, { cache: 'no-store' });
+  if (!r.ok) throw new Error(`No pude bajar ${site}/${path} (${r.status})`);
+  return as === 'json' ? r.json() : Buffer.from(await r.arrayBuffer());
+};
+
+// ---------- 1) la página publicada ----------
+const pub = await get('data/maps.json', 'json');
+const F = pub.fields, ix = (k) => F.indexOf(k);
+const rows = new Map(); // beatmapId → fila en el formato actual (FIELDS)
+for (const r of pub.maps) {
+  const o = Object.fromEntries(F.map((k, i) => [k, r[i]]));
+  o.status ??= 'ranked'; // bases viejas: no tenían la columna (eran todas ranked)
+  rows.set(o.beatmapId, FIELDS.map((k) => o[k] ?? null));
+}
+const col = Object.fromEntries(FIELDS.map((k, i) => [k, i]));
+const lastGen = Date.parse(pub.generated) || 0;
+console.log(`Publicada: ${rows.size} mapas (generada ${pub.generated}).`);
+
+// ---------- 2) qué hay en osu! ----------
+const listed = new Map(); // beatmapId → datos de la API
+async function search(s, q, stopBefore) {
+  let cursor = null, pages = 0;
+  do {
+    const r = await api('beatmapsets/search', { m: 0, s, q, sort: stopBefore ? 'ranked_desc' : undefined, cursor_string: cursor });
+    let old = 0;
+    for (const set of r.beatmapsets) {
+      if (stopBefore && set.ranked_date && Date.parse(set.ranked_date) < stopBefore) old++;
+      for (const b of set.beatmaps) {
+        if (b.mode !== 'osu' || b.difficulty_rating < MIN || b.difficulty_rating > MAX) continue;
+        listed.set(b.id, { beatmapId: b.id, setId: set.id, md5: b.checksum, status: set.status, rankedDate: set.ranked_date,
+          playcount: b.playcount, favourites: set.favourite_count, stars: b.difficulty_rating });
+      }
+    }
+    cursor = r.cursor_string;
+    pages++;
+    if (stopBefore && old === r.beatmapsets.length) break; // ya llegamos a lo que estaba
+  } while (cursor);
+  return pages;
+}
+const q = `stars>=${MIN} stars<=${MAX}`;
+// ranked: desde una semana antes de la última actualización (margen por si una corrida falló)
+console.log(`ranked recientes: ${await search('ranked', q, Math.min(lastGen, Date.now()) - 7 * 864e5)} páginas`);
+for (const s of ['loved', 'qualified', 'pending']) console.log(`${s}: ${await search(s, q)} páginas`);
+
+// ---------- 3) comparar y calcular lo nuevo ----------
+let removed = 0, updated = 0;
+for (const [id, row] of rows) {
+  const cur = listed.get(id);
+  if (!cur) { if (VOLATILE.has(row[col.status])) { rows.delete(id); removed++; } continue; }
+  const date = cur.rankedDate?.slice(0, 10) ?? null;
+  if (row[col.status] !== cur.status || row[col.rankedDate] !== date) { row[col.status] = cur.status; row[col.rankedDate] = date; updated++; }
+}
+// Nuevos, y qualified/pending con otro md5 (los editaron). En ranked no se compara: en algunos viejos
+// el .osu que se baja no coincide con el md5 de la API y se bajarían de nuevo en cada corrida.
+const todo = [...listed.values()].filter((m) => !rows.has(m.beatmapId)
+  || (VOLATILE.has(m.status) && m.md5 && rows.get(m.beatmapId)[col.md5] !== m.md5));
+const RECENT = Date.now() - 60 * 864e5;
+const prio = (m) => (m.status === 'qualified' ? 3 : m.status === 'ranked' || m.status === 'approved' ? 2 : m.rankedDate && Date.parse(m.rankedDate) > RECENT ? 1 : 0);
+todo.sort((a, b) => prio(b) - prio(a) || (b.playcount ?? 0) - (a.playcount ?? 0));
+const batch = todo.slice(0, MAX_NEW);
+console.log(`Cambios: ${removed} sacados (graveyard), ${updated} con estado nuevo, ${todo.length} para bajar (esta vez: ${batch.length}).`);
+
+const decoder = new BeatmapDecoder();
+let added = 0, fails = 0;
+for (const meta of batch) {
+  try {
+    const text = await downloadOsu(meta.beatmapId);
+    const md5 = createHash('md5').update(text).digest('hex');
+    const fp = fingerprint(decoder.decodeFromString(text, { parseStoryboard: false }));
+    if (!fp) { rows.delete(meta.beatmapId); continue; }
+    let p = null;
+    try { p = mapPp(text); } catch { /* sin pp */ }
+    rows.set(meta.beatmapId, toRow({ ...fp, ...meta, md5 }, p, meta.stars));
+    added++;
+  } catch (e) { fails++; console.log(`  error en ${meta.beatmapId}: ${e.message}`); }
+  if ((added + fails) % 200 === 0) console.log(`  ${added + fails}/${batch.length} · ${Math.round((Date.now() - t0) / 60000)} min`);
+}
+
+const changed = removed + updated + added > 0;
+console.log(`Listo: +${added} nuevos, ${fails} errores, ${removed} sacados, ${updated} actualizados · ${rows.size} en la base · faltan ${todo.length - batch.length} para la próxima.`);
+
+// ---------- 4) dist/ ----------
+if (changed) {
+  await rm(dist, { recursive: true, force: true });
+  await mkdir(new URL('data/', dist), { recursive: true });
+  let files = SITE_FILES.concat('config.js');
+  try { files = await get('files.json', 'json'); } catch { /* página publicada antes de files.json */ }
+  for (const f of files) await writeFile(new URL(f, dist), await get(f));
+  await writeFile(new URL('files.json', dist), JSON.stringify(files));
+  await writeFile(new URL('_headers', dist), HEADERS);
+  const text = JSON.stringify(makeData([...rows.values()]));
+  await writeFile(new URL('data/maps.json', dist), text);
+  console.log(`dist/ listo · maps.json ${(text.length / 1e6).toFixed(1)} MB`);
+}
+if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `changed=${changed}\n`);

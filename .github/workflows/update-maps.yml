@@ -1,0 +1,53 @@
+# Suma solos los mapas nuevos (ranked, loved, qualified, pending) a la página publicada.
+# Corre en los servidores de GitHub (gratis): no hace falta la PC prendida.
+# Parte de la base que ya está publicada, baja solo lo nuevo, calcula huella y pp y republica.
+# Secretos del repositorio que necesita (Settings → Secrets and variables → Actions):
+#   OSU_CLIENT_ID, OSU_CLIENT_SECRET, CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
+name: Actualizar base de mapas
+
+on:
+  schedule:
+    - cron: '23 */6 * * *' # cada 6 horas
+  workflow_dispatch: {}     # botón "Run workflow" para correrlo a mano
+
+permissions:
+  contents: read
+  actions: write # para que GitHub no lo apague por falta de actividad (paso final)
+
+concurrency:
+  group: update-maps
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Buscar y calcular mapas nuevos
+        id: upd
+        run: node tools/update-maps.js https://osu-coach.osucoach.workers.dev --max-new 4000
+        env:
+          OSU_CLIENT_ID: ${{ secrets.OSU_CLIENT_ID }}
+          OSU_CLIENT_SECRET: ${{ secrets.OSU_CLIENT_SECRET }}
+
+      - name: Publicar en Cloudflare
+        if: steps.upd.outputs.changed == 'true'
+        run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      # GitHub apaga los trabajos programados de un repo sin actividad en 60 días: esto lo mantiene prendido.
+      - name: Mantener activo
+        if: always()
+        continue-on-error: true
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/update-maps.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>osu!coach</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="#/analizar"><img src="logo.svg" alt="">osu!<span>coach</span></a>
+  <div class="tabs">
+    <a href="#/perfil" data-tab="perfil">Tu perfil</a>
+    <a href="#/analizar" data-tab="analizar">Analizar replay</a>
+    <a href="#/completo" data-tab="completo">Análisis completo</a>
+    <a href="#/parecidos" data-tab="parecidos">Mapas parecidos</a>
+    <a href="#/descargas" data-tab="descargas">Descargas <span class="count" id="packCount" hidden></span></a>
+  </div>
+  <div class="navdrop" id="navOpen">⬆ Abrir replay (.osr)</div>
+</div></nav>
+
+<main class="wrap">
+  <!-- PERFIL (top plays) -->
+  <div id="view-perfil" class="view" hidden>
+    <section>
+      <h2>Tu perfil <small>un análisis rápido de tus mejores jugadas</small></h2>
+      <form class="searchbar" id="uForm">
+        <input id="uInput" placeholder="Tu nombre de usuario de osu! (o el de cualquier jugador)" autocomplete="off">
+        <button class="btn pri" type="submit">Analizar top plays</button>
+      </form>
+      <div class="progress" id="uProg" hidden><div></div></div>
+      <div class="muted" id="uStatus" style="font-weight:700;margin-top:8px"></div>
+    </section>
+    <div id="u-result"></div>
+  </div>
+
+  <!-- ANALIZAR -->
+  <div id="view-analizar" class="view">
+    <div id="a-start">
+      <div class="drop" id="dropzone">
+        <div class="big">Soltá un replay <span>.osr</span> acá</div>
+        <p>o hacé clic para elegirlo · funciona con replays de stable y de lazer</p>
+      </div>
+      <div class="recent" id="recentBox" hidden>
+        <h2>Tus últimos replays <small>de tu carpeta de osu!</small></h2>
+        <div class="rlist" id="recent"></div>
+      </div>
+    </div>
+    <div id="a-result"></div>
+  </div>
+
+  <!-- ANÁLISIS COMPLETO -->
+  <div id="view-completo" class="view" hidden>
+    <section>
+      <h2>Análisis completo <small>tus debilidades a lo largo de muchas partidas</small></h2>
+      <div class="panel">
+        <div class="ctrlrow">
+          <span class="muted" style="font-weight:800">Últimos</span>
+          <div class="seg" id="cN"></div>
+          <button class="btn pri" id="cRun">Analizar mis replays</button>
+          <span class="muted" style="font-weight:700">o</span>
+          <button class="btn" id="cFiles">Elegir archivos .osr…</button>
+          <input type="file" id="cFilesInput" accept=".osr" multiple hidden>
+          <span class="muted" id="cStatus" style="font-weight:700"></span>
+        </div>
+        <div class="progress" id="cProg" hidden><div></div></div>
+      </div>
+    </section>
+    <div id="c-result"></div>
+  </div>
+
+  <!-- DESCARGAS -->
+  <div id="view-descargas" class="view" hidden>
+    <section>
+      <h2>Tu pack de mapas <small>juntá mapas con "+ pack" desde cualquier lista y bajalos juntos</small></h2>
+      <div id="packBox"></div>
+    </section>
+    <section>
+      <h2>App de escritorio <small>para Windows · próximamente</small></h2>
+      <div class="appcard">
+        <div class="applogo"><img src="logo.svg" alt=""></div>
+        <div>
+          <h3>osu!coach para Windows</h3>
+          <ul>
+            <li>Lee tu carpeta de osu! sola: no hace falta elegir replays ni skins.</li>
+            <li>Cuando terminás un mapa, te avisa qué falló y te lo muestra en el visor.</li>
+            <li>Música en el visor también para los mapas de lazer.</li>
+            <li>Gratis, sin anuncios.</li>
+          </ul>
+          <button class="btn pri" disabled>⬇ Descargar para Windows · próximamente</button>
+          <p class="muted" style="font-size:13px;margin-top:10px">Mientras tanto, todo funciona desde esta página.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- PARECIDOS -->
+  <div id="view-parecidos" class="view" hidden>
+    <section>
+      <h2>Mapas parecidos <small>elegí uno o varios mapas y filtrá</small></h2>
+      <div class="searchbar" id="pSearch">
+        <span id="pRefs" style="display:contents"></span>
+        <input id="pInput" placeholder="Buscá un mapa por nombre, artista o dificultad…" autocomplete="off">
+        <div class="suggest" id="pSuggest" hidden></div>
+      </div>
+      <div class="filters" id="pFilters" style="margin-top:14px"></div>
+      <div id="p-result"></div>
+    </section>
+  </div>
+</main>
+<footer>osu!coach · proyecto de la comunidad, no afiliado a osu! ni a ppy · los mapas, portadas y previews son de osu! · los análisis se hacen en tu navegador</footer>
+
+<input type="file" id="osrInput" accept=".osr" hidden>
+<script src="lib.js"></script>
+<script src="viewer.js"></script>
+<script src="skin.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js" async></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+# Cómo se publica osu!coach
+
+Todo gratis, en Cloudflare (cuenta conectada con `npx wrangler login`). No hace falta dejar la PC prendida.
+
+| Pieza | Dirección | Config |
+|---|---|---|
+| La página (`dist/`) | https://osu-coach.osucoach.workers.dev | `wrangler.jsonc` (carpeta principal) |
+| La API (intermediario con osu!) | https://osu-coach-api.osucoach.workers.dev | `worker/wrangler.toml` |
+
+## Actualizar la página (por ejemplo, cuando la base de mapas creció)
+
+```
+npm run build
+node tools/build-pp.js
+node tools/export-site.js https://osu-coach-api.osucoach.workers.dev
+npx wrangler deploy
+```
+
+Ojo: `export-site.js` arma la base desde `cache/`. Si tu `cache/` está atrasada respecto de lo que ya sumó
+la actualización automática, esos mapas desaparecen hasta la próxima corrida automática (que los vuelve a sumar).
+Para no perder nada, antes corré `node tools/fetch-ranked.js` (baja solo lo que falta).
+
+## La base de mapas
+
+Tiene los mapas de osu!standard de 4.5★ a 8★ en cuatro estados: **ranked** (incluye approved), **loved**,
+**qualified** y **pending** (cada mapa guarda su `status`; la página muestra RANKED año / ✦ NUEVO / LOVED ♥ /
+QUALIFIED / PENDING y en "Mapas parecidos" hay un filtro de estado, por defecto ranked + loved).
+Los qualified/pending pueden cambiar: si su `.osu` cambia (otro md5) se vuelve a bajar, y si se van a
+graveyard se sacan. Las recomendaciones usan solo ranked/approved/loved.
+
+- Base completa, en tu PC: `node tools/fetch-ranked.js` (se puede cortar y retomar; guarda en `cache/`).
+
+## Actualización automática (GitHub Actions)
+
+Los mapas nuevos entran solos, sin la PC: `.github/workflows/update-maps.yml` corre **cada 6 horas** en
+GitHub (gratis) y ejecuta `node tools/update-maps.js`, que:
+
+1. baja la base publicada (`data/maps.json`) y los archivos de la página tal como están publicados
+   (así nunca pisa la página con código viejo del repositorio),
+2. pregunta a la API de osu! por los ranked de la última semana y todos los loved, qualified y pending,
+3. baja los `.osu` nuevos o cambiados, calcula huella (`src/fingerprint.js`) y pp (`src/pp.js`), saca los
+   que se fueron a graveyard y actualiza el estado de los que cambiaron (qualified → ranked),
+4. si cambió algo, republica con `npx wrangler deploy` (hasta 4000 mapas por corrida; el resto, en la siguiente).
+
+¿Por qué no en Cloudflare? El plan gratis de Workers da **10 ms de CPU** por ejecución (también en los
+Cron Triggers) y calcular huella + pp de un mapa lleva ~40 ms; además los archivos de la página solo
+cambian con un deploy. GitHub Actions es gratis (repos públicos: sin límite de minutos).
+
+- **Correrlo a mano:** en GitHub → pestaña *Actions* → *Actualizar base de mapas* → *Run workflow*.
+- **Ver si anduvo:** en la misma pestaña, cada corrida muestra cuántos mapas sumó.
+- **Probarlo en tu PC** (sin publicar): `node tools/update-maps.js https://osu-coach.osucoach.workers.dev --max-new 20 --out prueba-dist`
+- **Secretos que usa** (GitHub → repo → *Settings* → *Secrets and variables* → *Actions*):
+  `OSU_CLIENT_ID`, `OSU_CLIENT_SECRET` (los mismos del `.env`), `CLOUDFLARE_API_TOKEN` (token de Cloudflare
+  con la plantilla *Edit Cloudflare Workers*) y `CLOUDFLARE_ACCOUNT_ID`.
+- Si GitHub manda un mail diciendo que desactivó el workflow (pasa en repos sin actividad por 60 días;
+  el último paso del workflow intenta evitarlo), entrá a *Actions* y tocá *Enable workflow*.
+- Cuando cambies código y quieras que el repositorio lo tenga: `git add -A`, `git commit -m "..."`, `git push`.
+  (La página se sigue publicando desde tu PC con los pasos de arriba; el workflow solo toca `data/maps.json`.)
+
+## Actualizar la API (si cambia worker/index.js)
+
+```
+npx wrangler deploy --config worker/wrangler.toml
+```
+
+## Cambiar la clave de osu! del Worker
+
+Poné la clave nueva en `.env` y cargala **con Node** (PowerShell agrega un salto de línea al final y osu! la rechaza):
+
+```
+node -e "const {spawnSync}=require('child_process');const e=require('fs').readFileSync('.env','utf8');for(const k of ['OSU_CLIENT_ID','OSU_CLIENT_SECRET']){const v=e.match(new RegExp('^'+k+'=(.*)$','m'))[1].trim();spawnSync('npx',['wrangler','secret','put',k,'--config','worker/wrangler.toml'],{input:v,shell:true,stdio:['pipe','inherit','inherit']})}"
+```
+
+## Probar en tu PC como si estuviera publicada
+
+```
+npx wrangler dev --config worker/wrangler.toml --port 8787    (usa worker/.dev.vars)
+node tools/export-site.js http://127.0.0.1:8787
+```
+y en otra terminal: `STATIC=1 node tools/serve.js 5180` → http://localhost:5180

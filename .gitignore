@@ -1,0 +1,19 @@
+node_modules/
+cache/
+.env
+worker/.dev.vars
+worker/.wrangler/
+dist/
+web/demo/
+web/demo-data.js
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+!.env.example
+
+# replays personales y configuración local de Claude
+Replay-prueba/
+.claude/
+prueba-dist/
