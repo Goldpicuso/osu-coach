@@ -13,6 +13,26 @@
   // Invitación al Discord del proyecto: cuando exista, poné el enlace acá y aparece el botón en el pie.
   const DISCORD = '';
   if (DISCORD) Object.assign($('#discordLink'), { href: DISCORD, hidden: false });
+  // Aviso chico abajo al centro (descargas, inicio de sesión, ...)
+  function notify(msg, ms = 3500) {
+    let el = $('#notify');
+    if (!el) { el = document.createElement('div'); el.id = 'notify'; document.body.appendChild(el); }
+    el.textContent = msg; el.classList.add('on');
+    clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), ms);
+  }
+  // App de escritorio: los ⬇ .osz se bajan acá y se le pasan a osu!, que los importa solo.
+  async function desktopDownload(setId) {
+    notify('Bajando el mapa…', 60000);
+    const r = await fetch(apiUrl(`download/${setId}`)).then((x) => x.json()).catch(() => ({ error: 'No hay conexión.' }));
+    notify(r.ok ? '✓ Listo: osu! lo está importando' : r.error || 'No se pudo bajar el mapa.', 5000);
+    return !!r.ok;
+  }
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href^="https://osu.direct/api/d/"]');
+    if (!a || !state.desktop) return;
+    e.preventDefault();
+    desktopDownload(a.href.split('/').pop());
+  }, true);
   const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)] ?? 0; };
   const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -37,7 +57,7 @@
   async function checkLocal() {
     try {
       const j = await (await fetch(apiUrl('status'))).json();
-      state.local = !!j.local; state.desktop = !!j.desktop; state.online = true;
+      state.local = !!j.local; state.desktop = !!j.desktop; state.osuDir = j.osuDir ?? null; state.online = true;
     } catch { state.local = false; state.desktop = false; state.online = false; }
   }
 
@@ -281,6 +301,10 @@
       const btn = $('#packAll'); btn.disabled = true;
       for (let i = 0; i < pack.length; i++) {
         $('#packStatus').textContent = `Bajando ${i + 1} de ${pack.length}…`;
+        if (state.desktop) { // la app los baja uno por uno y osu! los importa
+          if (await desktopDownload(pack[i].setId)) $(`.pitem[data-i="${i}"]`)?.classList.add('done');
+          continue;
+        }
         const f = document.createElement('iframe');
         f.style.display = 'none';
         f.src = mirror(pack[i].setId);
@@ -1149,13 +1173,23 @@
       history.replaceState(null, '', '#/perfil');
     }
   }
+  // En la app de escritorio el inicio de sesión se hace en tu navegador (ahí ya estás conectado a osu!).
+  const loginLink = (cls) => state.desktop
+    ? `<a class="${cls}" href="#" data-applogin>Iniciar sesión con osu!</a>`
+    : `<a class="${cls}" href="${apiUrl('login')}?return=${encodeURIComponent(location.origin + location.pathname)}">Iniciar sesión con osu!</a>`;
+  document.addEventListener('click', async (e) => {
+    if (!e.target.closest('[data-applogin]')) return;
+    e.preventDefault();
+    const r = await fetch(apiUrl('applogin')).then((x) => x.json()).catch(() => ({ error: 'sin conexión' }));
+    notify(r.ok ? 'Seguí en tu navegador: cuando aceptes, volvés solo acá.' : `No pude abrir el navegador (${r.error}).`, 6000);
+  });
   function renderUser() {
     const box = $('#navUser');
-    if (state.local || !API) { box.hidden = true; return; } // en la versión local no hace falta
+    if (!state.desktop && (state.local || !API)) { box.hidden = true; return; } // en serve.js no hace falta
     box.hidden = false;
     box.innerHTML = me
       ? `<a class="me" href="#/perfil" title="Tu perfil"><img src="${esc(me.avatar || '')}" alt="">${esc(me.username)}</a><button class="out" id="logout" title="Cerrar sesión">✕</button>`
-      : `<a class="btn pri login" href="${apiUrl('login')}?return=${encodeURIComponent(location.origin + location.pathname)}">Iniciar sesión con osu!</a>`;
+      : loginLink('btn pri login');
     const out = $('#logout');
     if (out) out.onclick = () => { me = null; localStorage.removeItem(LOGIN_KEY); renderUser(); };
     // En "Tu perfil": invitación grande a iniciar sesión (escribir el nombre queda como alternativa).
@@ -1164,16 +1198,40 @@
         <img src="logo.svg" alt="">
         <div><b>Iniciá sesión con tu cuenta de osu!</b>
           <span>Vemos tu perfil y tus top plays al toque, sin escribir nada. Solo leemos tu nombre público: nunca tu contraseña.</span></div>
-        <a class="btn pri" href="${apiUrl('login')}?return=${encodeURIComponent(location.origin + location.pathname)}">Iniciar sesión con osu!</a>
+        ${loginLink('btn pri')}
       </div>
       <div class="or">o escribí un nombre de usuario</div>`;
   }
+
+  // ---------- carpeta de osu! (app de escritorio) ----------
+  // Se muestra en el pie; si la app no la encontró, un aviso arriba para elegirla.
+  function renderOsuDir() {
+    let foot = $('#osuDir');
+    if (!foot) { foot = document.createElement('div'); foot.id = 'osuDir'; $('footer').appendChild(foot); }
+    foot.innerHTML = state.osuDir
+      ? `Carpeta de osu!: ${esc(state.osuDir)} · <a href="#" data-pickosu>cambiar</a>`
+      : '<a href="#" data-pickosu>Elegir la carpeta de osu!</a>';
+    $('#osuBar')?.remove();
+    if (!state.osuDir) {
+      $('main').insertAdjacentHTML('afterbegin', `<div id="osuBar" class="osubar">
+        <span>No encontré tu carpeta de osu!. Elegila para ver tus replays, skins y mapas.</span>
+        <button class="btn pri" data-pickosu>Elegir carpeta</button></div>`);
+    }
+  }
+  document.addEventListener('click', async (e) => {
+    if (!e.target.closest('[data-pickosu]')) return;
+    e.preventDefault();
+    const r = await fetch(apiUrl('pickosu')).then((x) => x.json()).catch(() => ({}));
+    if (r.ok) location.reload(); // vuelve a cargar replays, skins y mapas con la carpeta nueva
+    else if (r.error) notify(r.error, 6000);
+  });
 
   // ---------- inicio ----------
   (async () => {
     setVolume(volume, 'init');
     await checkLocal();
     renderUser();
+    if (state.desktop) renderOsuDir();
     if (loginMsg) $('#uStatus').textContent = loginMsg;
     // Con la sesión iniciada, "Tu perfil" se carga solo con tus top plays.
     if (me && location.hash.startsWith('#/perfil')) { uInput.value = me.username; runProfile(me.username); }

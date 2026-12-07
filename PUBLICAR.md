@@ -99,4 +99,9 @@ Muestra la misma página (`web/`) y lee sola la carpeta de osu! (`src-tauri/src/
 - Abrirla mientras se programa: `npm run app` (la primera compilación tarda unos minutos).
 - Armar el instalador: `npm run app:build` → `src-tauri/target/release/bundle/nsis/`.
 - Busca osu! en `settings.json` (carpeta de datos de la app), `OSU_DIR` y lugares habituales de todos los discos.
+  Si no la encuentra, la página muestra un aviso para elegirla (también se cambia desde el pie de página).
+- **Iniciar sesión:** abre tu navegador en `/api/login` del Worker con `return=http://127.0.0.1:<puerto>/`
+  (el Worker ya acepta esa dirección); la app escucha en ese puerto, recibe el `#/perfil?login=...` y se recarga.
+- **Descargas:** los ⬇ .osz los baja la app (osu.direct) y se los pasa a `osu!.exe`, que los importa.
+- Los links externos (osu.ppy.sh, Discord, `osu://`) se abren en el navegador o en osu!, no dentro de la app.
 - Necesita Rust (rustup) y "Desarrollo para el escritorio con C++" de Visual Studio Build Tools.

@@ -74,6 +74,14 @@ footer { color: var(--dim); text-align: center; padding: 40px 0; font-size: 13px
 footer .credit { color: var(--muted); font-size: 14px; margin-bottom: 6px; }
 footer .credit a { color: var(--pink); text-decoration: none; font-weight: 600; }
 footer .credit a:hover { text-decoration: underline; }
+footer #osuDir { margin-top: 6px; }
+footer #osuDir a { color: var(--muted); }
+#notify { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); background: var(--card-hi); border: 1px solid var(--line);
+  color: var(--text); padding: 10px 18px; border-radius: 999px; font-weight: 700; font-size: 14px; opacity: 0; pointer-events: none;
+  transition: opacity .25s, transform .25s; z-index: 50; box-shadow: 0 8px 24px #0008; }
+#notify.on { opacity: 1; transform: translate(-50%, 0); }
+.osubar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 16px 0 0; padding: 12px 16px;
+  border-radius: var(--radius); background: var(--pink-soft); border: 1px solid var(--pink); font-weight: 600; }
 footer .discord { margin-left: 12px; padding: 3px 10px; border-radius: 99px; background: #5865f2; color: #fff !important; }
 
 /* zona para soltar */

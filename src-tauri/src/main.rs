@@ -13,16 +13,23 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock, RwLock};
 use std::time::{Duration, Instant, UNIX_EPOCH};
 use tauri::http::{Request, Response};
+use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_opener::OpenerExt;
 
 const API: &str = "https://osu-coach-api.osucoach.workers.dev";
 const SITE: &str = "https://osu-coach.osucoach.workers.dev";
 
 struct Ctx {
-    osu: Option<PathBuf>, // carpeta de osu! (stable)
     data: PathBuf,        // carpeta de datos de la app (índice, base de mapas guardada)
 }
 static CTX: OnceLock<Ctx> = OnceLock::new();
+// Carpeta de osu! (stable): se puede cambiar desde la app.
+static OSU: RwLock<Option<PathBuf>> = RwLock::new(None);
+fn osu_dir() -> Option<PathBuf> {
+    OSU.read().unwrap().clone()
+}
 fn ctx() -> &'static Ctx {
     CTX.get().expect("ctx")
 }
@@ -122,7 +129,7 @@ fn rebuild(force: bool) {
     let lz = lazer_dir("files");
     let is_lz = |k: &str| lz.as_ref().map(|d| Path::new(k).starts_with(d)).unwrap_or(false);
     let mut files: Files = old.iter().filter(|(k, _)| is_lz(k)).map(|(k, v)| (k.clone(), v.clone())).collect();
-    if let Some(osu) = &ctx().osu {
+    if let Some(osu) = osu_dir() {
         for d in fs::read_dir(osu.join("Songs")).into_iter().flatten().flatten() {
             if !d.file_type().map(|t| t.is_dir()).unwrap_or(false) { continue; }
             for f in fs::read_dir(d.path()).into_iter().flatten().flatten() {
@@ -230,7 +237,10 @@ fn send_file(req: &Request<Vec<u8>>, p: &Path, cache: &str) -> Res {
 
 /// Reenvía el pedido a los servidores publicados de osu!coach.
 fn fetch(url: &str) -> Result<(u16, String, Vec<u8>), String> {
-    let r = match ureq::get(url).timeout(Duration::from_secs(60)).call() {
+    fetch_t(url, 60)
+}
+fn fetch_t(url: &str, secs: u64) -> Result<(u16, String, Vec<u8>), String> {
+    let r = match ureq::get(url).timeout(Duration::from_secs(secs)).call() {
         Ok(r) | Err(ureq::Error::Status(_, r)) => r,
         Err(e) => return Err(e.to_string()),
     };
@@ -277,13 +287,13 @@ fn safe_name(s: &str) -> bool {
 }
 
 fn replay_dirs() -> Vec<PathBuf> {
-    let mut v: Vec<PathBuf> = ctx().osu.iter().map(|o| o.join("Replays")).collect();
+    let mut v: Vec<PathBuf> = osu_dir().iter().map(|o| o.join("Replays")).collect();
     v.extend(lazer_dir("exports"));
     v
 }
 
 // ---------- API local ----------
-fn api(req: &Request<Vec<u8>>, parts: &[String], query: &str) -> Res {
+fn api(app: &AppHandle, req: &Request<Vec<u8>>, parts: &[String], query: &str) -> Res {
     let what = parts.first().map(String::as_str).unwrap_or("");
     let arg = parts.get(1).map(String::as_str).unwrap_or("");
     match what {
@@ -291,9 +301,15 @@ fn api(req: &Request<Vec<u8>>, parts: &[String], query: &str) -> Res {
             // try_lock: mientras se arma el índice no hay que esperar
             let n = INDEX.try_read().ok().and_then(|g| g.as_ref().map(|i| i.by_md5.len())).unwrap_or(0);
             json_res(200, json!({ "local": true, "desktop": true, "online": true,
-                "osuDir": ctx().osu.as_ref().map(|p| p.to_string_lossy()), "mapsIndexed": n }))
+                "osuDir": osu_dir().map(|p| p.to_string_lossy().into_owned()), "mapsIndexed": n }))
         }
         "owned" => json_res(200, json!({ "md5s": owned_md5s() })),
+        "applogin" => match app_login(app.clone()) {
+            Ok(()) => json_res(200, json!({ "ok": true })),
+            Err(e) => json_res(500, json!({ "error": e })),
+        },
+        "download" => download(app, arg),
+        "pickosu" => pick_osu(app),
         "beatmap" if arg.len() == 32 && arg.bytes().all(|c| c.is_ascii_hexdigit()) => {
             if let Some(p) = lookup(arg) {
                 if let Ok(b) = fs::read(&p) {
@@ -339,7 +355,7 @@ fn api(req: &Request<Vec<u8>>, parts: &[String], query: &str) -> Res {
             if ok { send_file(req, &p, "no-store") } else { empty(403) }
         }
         "skins" => {
-            let Some(skins) = ctx().osu.as_ref().map(|o| o.join("Skins")) else { return json_res(200, json!({ "skins": [] })) };
+            let Some(skins) = osu_dir().map(|o| o.join("Skins")) else { return json_res(200, json!({ "skins": [] })) };
             if arg.is_empty() {
                 let mut names: Vec<String> = fs::read_dir(&skins).into_iter().flatten().flatten()
                     .filter(|e| e.file_type().map(|t| t.is_dir()).unwrap_or(false))
@@ -368,6 +384,98 @@ fn api(req: &Request<Vec<u8>>, parts: &[String], query: &str) -> Res {
     }
 }
 
+// ---------- iniciar sesión con osu! ----------
+// Se abre el navegador de siempre (ahí ya tenés la sesión de osu! iniciada). El Worker hace el OAuth y vuelve a
+// http://127.0.0.1:<puerto>/ con #/perfil?login=... ; esa página chiquita nos manda el # y la app lo usa.
+const LOGIN_PAGE: &str = r#"<!doctype html><meta charset="utf-8"><title>osu!coach</title>
+<body style="background:#131118;color:#ece8f4;font:600 20px system-ui;display:grid;place-items:center;height:100vh;margin:0">
+<div id="m">Un momento…</div>
+<script>fetch('/done?h=' + encodeURIComponent(location.hash)).then(function () {
+  document.getElementById('m').textContent = location.hash.indexOf('login=') >= 0
+    ? '¡Listo! Ya podés cerrar esta pestaña y volver a osu!coach.' : 'No se pudo iniciar sesión. Volvé a osu!coach y probá de nuevo.';
+});</script>"#;
+
+fn pct_encode(s: &str) -> String {
+    s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
+}
+
+fn app_login(app: AppHandle) -> Result<(), String> {
+    use std::io::{BufRead, BufReader, Write};
+    use std::net::TcpListener;
+    let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
+    let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+    let url = format!("{API}/api/login?return={}", pct_encode(&format!("http://127.0.0.1:{port}/")));
+    app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())?;
+    std::thread::spawn(move || {
+        for mut stream in listener.incoming().flatten() {
+            let mut line = String::new();
+            let _ = BufReader::new(&stream).read_line(&mut line);
+            let path = line.split_whitespace().nth(1).unwrap_or("/").to_string();
+            let reply = |stream: &mut std::net::TcpStream, code: &str, ctype: &str, body: &str| {
+                let _ = write!(stream, "HTTP/1.1 {code}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            };
+            if let Some(h) = path.strip_prefix("/done?h=") {
+                reply(&mut stream, "200 OK", "text/plain", "ok");
+                // solo lo que manda el Worker: #/perfil?login=<base64url> o #login-error
+                let hash: String = pct_decode(h).chars().filter(|c| c.is_ascii_alphanumeric() || "#/?=_-".contains(*c)).collect();
+                if let Some(w) = app.get_webview_window("main") {
+                    let t = std::time::SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+                    let _ = w.eval(format!("location.replace('/?l={t}' + {})", serde_json::to_string(&hash).unwrap()));
+                    let _ = w.unminimize();
+                    let _ = w.set_focus();
+                }
+                break;
+            } else if path == "/" || path.starts_with("/?") {
+                reply(&mut stream, "200 OK", "text/html; charset=utf-8", LOGIN_PAGE);
+            } else {
+                reply(&mut stream, "404 Not Found", "text/plain", "");
+            }
+        }
+    });
+    Ok(())
+}
+
+// ---------- descargas: bajar el .osz y pasárselo a osu! para que lo importe ----------
+fn download(app: &AppHandle, set: &str) -> Res {
+    if set.is_empty() || !set.bytes().all(|c| c.is_ascii_digit()) { return empty(400); }
+    let body = match fetch_t(&format!("https://osu.direct/api/d/{set}"), 300) {
+        Ok((200, _, b)) if b.starts_with(b"PK") => b, // un .osz es un .zip
+        _ => return json_res(502, json!({ "error": "No se pudo bajar el mapa. Probá de nuevo en un rato." })),
+    };
+    let dir = std::env::temp_dir().join("osucoach");
+    let _ = fs::create_dir_all(&dir);
+    let file = dir.join(format!("{set}.osz"));
+    if fs::write(&file, &body).is_err() { return json_res(500, json!({ "error": "No pude guardar el mapa." })); }
+    // Con osu! stable: osu!.exe <archivo.osz> lo importa (y abre osu! si estaba cerrado).
+    // Si no, se abre con el programa que Windows tenga para .osz (por ejemplo lazer).
+    let exe = osu_dir().map(|d| d.join("osu!.exe")).filter(|p| p.is_file());
+    let opened = exe.map(|e| std::process::Command::new(e).arg(&file).spawn().is_ok()).unwrap_or(false)
+        || app.opener().open_path(file.to_string_lossy(), None::<&str>).is_ok();
+    if opened { json_res(200, json!({ "ok": true })) } else {
+        let _ = app.opener().reveal_item_in_dir(&file);
+        json_res(200, json!({ "ok": false, "error": "Lo bajé, pero no pude abrir osu!: te muestro el archivo." }))
+    }
+}
+
+// ---------- elegir la carpeta de osu! a mano ----------
+fn pick_osu(app: &AppHandle) -> Res {
+    let picked = app.dialog().file().set_title("Elegí la carpeta de osu! (donde está osu!.exe)").blocking_pick_folder();
+    let Some(p) = picked.and_then(|f| f.into_path().ok()) else { return json_res(200, json!({ "ok": false, "cancel": true })) };
+    if !looks_like_osu(&p) {
+        return json_res(200, json!({ "ok": false, "error": "Esa carpeta no parece la de osu!: tiene que tener osu!.exe o la carpeta Songs." }));
+    }
+    let _ = fs::write(ctx().data.join("settings.json"), json!({ "osuDir": p.to_string_lossy() }).to_string());
+    *OSU.write().unwrap() = Some(p.clone());
+    *INDEX.write().unwrap() = None; // se vuelve a armar con la carpeta nueva
+    std::thread::spawn(|| { lookup(""); });
+    json_res(200, json!({ "ok": true, "osuDir": p.to_string_lossy() }))
+}
+
+/// Links que no son de la app (osu.ppy.sh, Discord, osu://...) se abren afuera, en el navegador o en osu!.
+fn is_internal(url: &tauri::Url) -> bool {
+    url.host_str() == Some("coach.localhost") || ["coach", "about", "blob", "data"].contains(&url.scheme())
+}
+
 /// La base de mapas publicada (se actualiza sola cada 6 h). Se guarda una copia para usar sin internet.
 fn maps_db() -> Res {
     let copy = ctx().data.join("maps.json");
@@ -390,7 +498,7 @@ fn handle(app: &AppHandle, req: &Request<Vec<u8>>) -> Res {
     let path = uri.path().trim_start_matches('/');
     if let Some(rest) = path.strip_prefix("api/") {
         let parts: Vec<String> = rest.split('/').filter(|s| !s.is_empty()).map(pct_decode).collect();
-        return api(req, &parts, &query);
+        return api(app, req, &parts, &query);
     }
     if path == "data/maps.json" { return maps_db(); }
     let file = if path.is_empty() { "index.html".to_string() } else { pct_decode(path) };
@@ -406,6 +514,8 @@ fn handle(app: &AppHandle, req: &Request<Vec<u8>>) -> Res {
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .register_asynchronous_uri_scheme_protocol("coach", |ctx, req, responder| {
             let app = ctx.app_handle().clone();
             std::thread::spawn(move || responder.respond(handle(&app, &req)));
@@ -414,9 +524,20 @@ fn main() {
             let data = app.path().app_data_dir()?;
             fs::create_dir_all(&data)?;
             let osu = find_osu_dir(&data);
-            let _ = CTX.set(Ctx { osu, data });
+            *OSU.write().unwrap() = osu;
+            let _ = CTX.set(Ctx { data });
             std::thread::spawn(|| { lookup(""); }); // arma el índice de mapas en segundo plano
+            let (h1, h2) = (app.handle().clone(), app.handle().clone());
             WebviewWindowBuilder::new(app, "main", WebviewUrl::CustomProtocol("coach://localhost/".parse().unwrap()))
+                .on_navigation(move |url| {
+                    let ok = is_internal(url);
+                    if !ok { let _ = h1.opener().open_url(url.as_str(), None::<&str>); }
+                    ok
+                })
+                .on_new_window(move |url, _| {
+                    let _ = h2.opener().open_url(url.as_str(), None::<&str>);
+                    NewWindowResponse::Deny
+                })
                 .title("osu!coach")
                 .inner_size(1280.0, 860.0)
                 .min_inner_size(900.0, 600.0)
