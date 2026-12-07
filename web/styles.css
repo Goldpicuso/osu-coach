@@ -325,3 +325,60 @@ table.rtab { width: 100%; border-collapse: collapse; font-size: 14px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- animación de entrada (logo) ---------- */
+html.intro-on { overflow: hidden; }
+#intro { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: radial-gradient(circle at 50% 45%, #2a1830, var(--bg) 60%); transition: opacity .55s var(--ease), transform .55s var(--ease); }
+#intro.out { opacity: 0; transform: scale(1.08); pointer-events: none; }
+#intro .intro-in { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+#intro svg { width: 150px; height: 150px; overflow: visible; filter: drop-shadow(0 0 28px #ff66aa66); }
+#intro .i-ring { transform-origin: 50px 50px; stroke-dasharray: 290; stroke-dashoffset: 290; opacity: .5; animation: iRing .9s var(--ease) forwards; }
+#intro .i-core { transform-origin: 50px 50px; transform: scale(0); animation: iPop .5s cubic-bezier(.3, 1.6, .5, 1) .15s forwards; }
+#intro .i-line { stroke-dasharray: 60; stroke-dashoffset: 60; animation: iDraw .45s ease-out .55s forwards; }
+#intro .i-arrow { stroke-dasharray: 24; stroke-dashoffset: 24; animation: iDraw .25s ease-out .95s forwards; }
+#intro .i-name { font-size: 34px; font-weight: 900; opacity: 0; transform: translateY(10px); animation: iName .5s var(--ease) .75s forwards; }
+#intro .i-name span { color: var(--pink); }
+@keyframes iRing { to { stroke-dashoffset: 0; transform: rotate(180deg); } }
+@keyframes iPop { to { transform: scale(1); } }
+@keyframes iDraw { to { stroke-dashoffset: 0; } }
+@keyframes iName { to { opacity: 1; transform: none; } }
+
+/* ---------- volumen ---------- */
+.navvol { position: relative; flex-shrink: 0; }
+.volbtn { background: none; border: 1px solid var(--line); border-radius: 999px; width: 38px; height: 38px; font-size: 16px; cursor: pointer; transition: border-color .18s, background .18s; }
+.volbtn:hover { border-color: var(--pink); background: var(--pink-soft); }
+.volpop { position: absolute; right: 0; top: calc(100% + 10px); z-index: 40; display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; box-shadow: 0 12px 40px #000a; white-space: nowrap; font-weight: 800; font-size: 13px; animation: popIn .16s var(--ease) both; transform-origin: top right; }
+.volpop[hidden] { display: none; }
+.volpop span { color: var(--muted); }
+.volpop input { width: 130px; accent-color: var(--pink); }
+.volpop b { width: 38px; text-align: right; color: var(--pink); }
+
+/* ---------- tarjetas fantasma (cargando) ---------- */
+@keyframes shimmer { to { background-position: -200% 0; } }
+.skel .cv, .skel .info i, .skelhero { background: linear-gradient(90deg, var(--card) 25%, var(--card-hi) 50%, var(--card) 75%); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
+.map.skel { grid-template-columns: 104px 1fr; min-height: 104px; pointer-events: none; }
+.map.skel:hover { transform: none; box-shadow: none; }
+.skel .info { display: flex; flex-direction: column; gap: 10px; justify-content: center; }
+.skel .info i { display: block; height: 12px; border-radius: 6px; }
+.skel .info i:nth-child(1) { width: 70%; height: 16px; }
+.skel .info i:nth-child(2) { width: 45%; }
+.skel .info i:nth-child(3) { width: 30%; }
+.skelhero { height: 190px; border-radius: var(--radius); margin: 20px 0 16px; }
+
+/* ---------- barra de arriba en pantallas chicas: menú ☰ ---------- */
+.navtoggle { display: none; background: none; border: 1px solid var(--line); border-radius: 10px; width: 40px; height: 38px; color: var(--text); font-size: 18px; cursor: pointer; flex-shrink: 0; }
+.navtoggle:hover { border-color: var(--pink); }
+@media (max-width: 1240px) {
+  nav .wrap { flex-wrap: wrap; height: auto; min-height: 64px; gap: 10px; overflow: visible; padding-top: 10px; padding-bottom: 10px; }
+  .logo { margin-right: auto; }
+  .navtoggle { display: block; order: 3; }
+  .navvol { order: 1; } .navuser { order: 2; }
+  .tabs, .navdrop { display: none; }
+  nav.open .tabs { display: flex; flex-direction: column; width: 100%; order: 10; gap: 4px; animation: popIn .18s var(--ease) both; }
+  nav.open .tabs a { padding: 11px 14px; font-size: 16px; }
+  nav.open .navdrop { display: block; order: 11; width: 100%; text-align: center; margin: 4px 0 2px; }
+}
+@media (max-width: 560px) {
+  .navuser .me span, .navuser .login { font-size: 13px; padding: 7px 10px; }
+  .logo { font-size: 19px; } .logo img { width: 32px; height: 32px; }
+}

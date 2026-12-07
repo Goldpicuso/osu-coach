@@ -68,14 +68,53 @@
 
   // ---------- navegación ----------
   function route() {
-    const tab = (location.hash.match(/#\/(\w+)/) || [])[1] || 'analizar';
+    const tab = (location.hash.match(/#\/(\w+)/) || [])[1] || 'perfil';
     $$('.view').forEach((v) => (v.hidden = v.id !== `view-${tab}`));
     $$('.tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === tab));
     if (tab === 'parecidos') initSimilar();
     if (tab === 'descargas') renderPack();
     if (tab !== 'analizar') state.viewer?.pause();
+    $('nav').classList.remove('open'); // menú de pantallas chicas
   }
   window.addEventListener('hashchange', route);
+  $('#navToggle').onclick = () => $('nav').classList.toggle('open');
+
+  // ---------- volumen de las canciones (previews y visor), se recuerda ----------
+  let volume = Number(localStorage.getItem('osu-coach-volume') ?? 0.3);
+  if (!(volume >= 0 && volume <= 1)) volume = 0.3;
+  function setVolume(v, from) {
+    volume = v;
+    localStorage.setItem('osu-coach-volume', String(v));
+    if (preview) preview.volume = v;
+    state.viewer?.setVolume(v);
+    if (from !== 'nav') $('#volAll').value = v;
+    const vv = $('#vol'); if (vv && from !== 'viewer') vv.value = v;
+    $('#volPct').textContent = `${Math.round(v * 100)}%`;
+    $('#volBtn').textContent = v === 0 ? '🔇' : v < 0.4 ? '🔉' : '🔊';
+  }
+  $('#volAll').oninput = (e) => setVolume(Number(e.target.value), 'nav');
+  $('#volBtn').onclick = (e) => { e.stopPropagation(); const p = $('.volpop'); p.hidden = !p.hidden; };
+  document.addEventListener('click', (e) => { if (!e.target.closest('#navVol')) $('.volpop').hidden = true; });
+
+  // Números que suben al aparecer: <span data-count="1234" data-dec="0" data-pre="#" data-suf="%">
+  const cnt = (v, dec = 0, pre = '', suf = '') => (v == null || !isFinite(v) ? '—'
+    : `<span data-count="${v}" data-dec="${dec}" data-pre="${esc(pre)}" data-suf="${esc(suf)}">${esc(pre)}${Number(v).toLocaleString(undefined, { minimumFractionDigits: dec, maximumFractionDigits: dec })}${esc(suf)}</span>`);
+  function countUp(root) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    for (const el of root.querySelectorAll('[data-count]')) {
+      const to = Number(el.dataset.count), dec = Number(el.dataset.dec), pre = el.dataset.pre, suf = el.dataset.suf;
+      const t0 = performance.now(), dur = 900;
+      const step = (now) => {
+        const k = Math.min(1, (now - t0) / dur), e = 1 - (1 - k) ** 3;
+        el.textContent = pre + (to * e).toLocaleString(undefined, { minimumFractionDigits: dec, maximumFractionDigits: dec }) + suf;
+        if (k < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+  }
+
+  // Tarjetas "fantasma" mientras carga
+  const skeletonCards = (n = 6) => `<div class="maps">${Array.from({ length: n }, () => '<div class="map skel"><div class="cv"></div><div class="info"><i></i><i></i><i></i></div></div>').join('')}</div>`;
 
   // ---------- abrir replays ----------
   const osrInput = $('#osrInput');
@@ -274,7 +313,7 @@
       preview = null;
       if (same) return;
       preview = new Audio(`https://b.ppy.sh/preview/${p.dataset.set}.mp3`);
-      preview.dataset.set = p.dataset.set; preview.volume = 0.4; preview.play().catch(() => {});
+      preview.dataset.set = p.dataset.set; preview.volume = volume; preview.play().catch(() => {});
       preview.onended = () => { p.textContent = '▶'; p.classList.remove('on'); };
       p.textContent = '❚❚'; p.classList.add('on');
       return;
@@ -476,7 +515,8 @@
     pp.onclick = () => viewer.toggle();
     big.onclick = () => viewer.play();
     $('#cv').onclick = () => viewer.toggle();
-    $('#vol').oninput = (e) => viewer.setVolume(Number(e.target.value));
+    viewer.setVolume(volume); $('#vol').value = volume;
+    $('#vol').oninput = (e) => setVolume(Number(e.target.value), 'viewer');
     $('#speeds').onclick = (e) => {
       const b = e.target.closest('[data-s]'); if (!b) return;
       viewer.setSpeed(Number(b.dataset.s));
@@ -759,7 +799,7 @@
   async function initSimilar() {
     if (similarState.ready) return renderSimilar();
     similarState.ready = true;
-    $('#p-result').innerHTML = '<div class="loading"><div class="spin"></div>Cargando la base de mapas…</div>';
+    $('#p-result').innerHTML = `<div class="muted" style="font-weight:700;margin:4px 0 12px">Cargando la base de mapas…</div>${skeletonCards(6)}`;
     const db = await loadDb();
     similarState.pool = db.ranked.length ? db.all : db.all;
     similarState.scales = L.buildScales(similarState.pool);
@@ -908,7 +948,8 @@
   async function runProfile(name) {
     const prog = $('#uProg'), bar = $('div', prog), status = $('#uStatus'), out = $('#u-result');
     if (!state.online) { status.textContent = 'No hay conexión con el servidor. Probá de nuevo en un rato.'; return; }
-    prog.hidden = false; bar.style.width = '5%'; out.innerHTML = '';
+    prog.hidden = false; bar.style.width = '5%';
+    out.innerHTML = `<div class="skelhero"></div>${skeletonCards(4)}`; // fantasma mientras carga
     status.textContent = `Buscando a ${name}…`;
     try {
       const r = await fetch(apiUrl(`user/${encodeURIComponent(name)}`));
@@ -946,6 +987,7 @@
       status.textContent = '';
       setTimeout(() => (prog.hidden = true), 400);
       renderProfile(data.user, scores.filter((s) => s.map), db);
+      countUp(out);
     } catch (e) {
       prog.hidden = true;
       status.textContent = '';
@@ -992,14 +1034,14 @@
         <div>
           <h1>${esc(user.username)}</h1>
           <div class="chips">
-            <span class="chip"><b>PP</b>${Math.round(user.pp).toLocaleString()}</span>
-            <span class="chip"><b>RANK</b>#${user.rank?.toLocaleString() ?? '—'}</span>
-            <span class="chip"><b>${esc(user.country)}</b>#${user.countryRank?.toLocaleString() ?? '—'}</span>
-            <span class="chip"><b>PRECISIÓN</b>${f2(user.acc)}%</span>
-            <span class="chip"><b>PARTIDAS</b>${user.playcount?.toLocaleString()}</span>
+            <span class="chip"><b>PP</b>${cnt(Math.round(user.pp))}</span>
+            <span class="chip"><b>RANK</b>${cnt(user.rank, 0, '#')}</span>
+            <span class="chip"><b>${esc(user.country)}</b>${cnt(user.countryRank, 0, '#')}</span>
+            <span class="chip"><b>PRECISIÓN</b>${cnt(user.acc, 2, '', '%')}</span>
+            <span class="chip"><b>PARTIDAS</b>${cnt(user.playcount)}</span>
           </div>
         </div>
-        <div class="result"><div class="muted" style="font-weight:800">Top play</div><div class="acc">${Math.round(scores[0].pp)}pp</div><div class="combo">${esc(scores[0].title)}</div></div>
+        <div class="result"><div class="muted" style="font-weight:800">Top play</div><div class="acc">${cnt(Math.round(scores[0].pp), 0, '', 'pp')}</div><div class="combo">${esc(scores[0].title)}</div></div>
       </div>
     </div>
 
@@ -1007,10 +1049,10 @@
       <div class="panel">
         <h2>Tu top 100 en números</h2>
         <div class="tiles" style="margin-top:0">
-          <div class="tile"><div class="k">Nivel</div><div class="v">★${f1(level.stars)}</div><div class="s">estrellas sin mods (top 20)</div></div>
-          <div class="tile"><div class="k">BPM real</div><div class="v">${Math.round(effBpm)}</div><div class="s">con tus mods</div></div>
-          <div class="tile"><div class="k">Full combos</div><div class="v">${fc}%</div><div class="s">${fc} de ${scores.length}</div></div>
-          <div class="tile"><div class="k">Precisión</div><div class="v">${(scores.reduce((a, s) => a + s.acc, 0) / scores.length * 100).toFixed(1)}%</div><div class="s">promedio del top</div></div>
+          <div class="tile"><div class="k">Nivel</div><div class="v">${cnt(level.stars, 1, '★')}</div><div class="s">estrellas sin mods (top 20)</div></div>
+          <div class="tile"><div class="k">BPM real</div><div class="v">${cnt(Math.round(effBpm))}</div><div class="s">con tus mods</div></div>
+          <div class="tile"><div class="k">Full combos</div><div class="v">${cnt(fc, 0, '', '%')}</div><div class="s">${fc} de ${scores.length}</div></div>
+          <div class="tile"><div class="k">Precisión</div><div class="v">${cnt(scores.reduce((a, s) => a + s.acc, 0) / scores.length * 100, 1, '', '%')}</div><div class="s">promedio del top</div></div>
         </div>
         <h2 style="margin-top:22px">Mods <small>en tu top 100</small></h2>
         ${modTop.map(([k, n]) => `<div class="bar"><div>${esc(k)}</div><div class="track"><div class="fill" style="width:${n}%;background:var(--pink)"></div></div><div class="n">${n} plays</div></div>`).join('')}
@@ -1095,6 +1137,7 @@
 
   // ---------- inicio ----------
   (async () => {
+    setVolume(volume, 'init');
     await checkLocal();
     renderUser();
     if (loginMsg) $('#uStatus').textContent = loginMsg;

@@ -10,8 +10,32 @@
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 </head>
 <body>
+<!-- Animación de entrada: el logo se arma y se abre la página (una vez por visita) -->
+<div id="intro" aria-hidden="true">
+  <div class="intro-in">
+    <svg viewBox="0 0 100 100">
+      <defs><linearGradient id="ig" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7ab8"/><stop offset="1" stop-color="#c94bff"/></linearGradient></defs>
+      <circle class="i-ring" cx="50" cy="50" r="46" fill="none" stroke="url(#ig)" stroke-width="4"/>
+      <g class="i-core"><circle cx="50" cy="50" r="34" fill="url(#ig)"/><circle cx="50" cy="50" r="34" fill="none" stroke="#fff" stroke-width="4.5"/></g>
+      <path class="i-line" d="M33 60 L45 48 L53 55 L68 38" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+      <path class="i-arrow" d="M58 37 L69 37 L69 48" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="i-name">osu!<span>coach</span></div>
+  </div>
+</div>
+<script>
+  // Solo la primera vez en esta visita, y nunca con "reducir movimiento".
+  (function () {
+    var el = document.getElementById('intro');
+    if (sessionStorage.getItem('oc-intro') || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.remove(); return; }
+    sessionStorage.setItem('oc-intro', '1');
+    document.documentElement.classList.add('intro-on');
+    setTimeout(function () { el.classList.add('out'); document.documentElement.classList.remove('intro-on'); }, 1500);
+    setTimeout(function () { el.remove(); }, 2100);
+  })();
+</script>
 <nav><div class="wrap">
-  <a class="logo" href="#/analizar"><img src="logo.svg" alt="">osu!<span>coach</span></a>
+  <a class="logo" href="#/perfil"><img src="logo.svg" alt="">osu!<span>coach</span></a>
   <div class="tabs">
     <a href="#/perfil" data-tab="perfil">Tu perfil</a>
     <a href="#/analizar" data-tab="analizar">Analizar replay</a>
@@ -20,7 +44,12 @@
     <a href="#/descargas" data-tab="descargas">Descargas <span class="count" id="packCount" hidden></span></a>
   </div>
   <div class="navdrop" id="navOpen">⬆ Abrir replay (.osr)</div>
+  <div class="navvol" id="navVol">
+    <button class="volbtn" id="volBtn" title="Volumen de las canciones">🔊</button>
+    <div class="volpop" hidden><span>Volumen</span><input type="range" id="volAll" min="0" max="1" step="0.05"><b id="volPct"></b></div>
+  </div>
   <div class="navuser" id="navUser"></div>
+  <button class="navtoggle" id="navToggle" title="Menú" aria-label="Menú">☰</button>
 </div></nav>
 
 <main class="wrap">
