@@ -10,6 +10,9 @@
   const cover = (set, kind = 'cover') => (set ? `https://assets.ppy.sh/beatmaps/${set}/covers/${kind}.jpg` : '');
   // Descargas desde un espejo (osu.direct): no hace falta iniciar sesión en osu! y tiene también qualified/pending.
   const mirror = (setId) => `https://osu.direct/api/d/${setId}`;
+  // Invitación al Discord del proyecto: cuando exista, poné el enlace acá y aparece el botón en el pie.
+  const DISCORD = '';
+  if (DISCORD) Object.assign($('#discordLink'), { href: DISCORD, hidden: false });
   const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)] ?? 0; };
   const tick = () => new Promise((r) => setTimeout(r, 0));
 

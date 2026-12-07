@@ -71,6 +71,10 @@ h2 small { color: var(--muted); font-size: 14px; font-weight: 600; }
 .spin { width: 22px; height: 22px; border: 3px solid var(--line); border-top-color: var(--pink); border-radius: 50%; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 footer { color: var(--dim); text-align: center; padding: 40px 0; font-size: 13px; }
+footer .credit { color: var(--muted); font-size: 14px; margin-bottom: 6px; }
+footer .credit a { color: var(--pink); text-decoration: none; font-weight: 600; }
+footer .credit a:hover { text-decoration: underline; }
+footer .discord { margin-left: 12px; padding: 3px 10px; border-radius: 99px; background: #5865f2; color: #fff !important; }
 
 /* zona para soltar */
 .drop { margin-top: 28px; border: 2px dashed var(--line); border-radius: 20px; padding: 56px 24px; text-align: center; background: var(--panel); cursor: pointer; transition: border-color .15s, background .15s; }
