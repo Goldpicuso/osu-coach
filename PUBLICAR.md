@@ -90,3 +90,13 @@ npx wrangler dev --config worker/wrangler.toml --port 8787    (usa worker/.dev.v
 node tools/export-site.js http://127.0.0.1:8787
 ```
 y en otra terminal: `STATIC=1 node tools/serve.js 5180` → http://localhost:5180
+
+## App de escritorio (Tauri) — en construcción
+
+Muestra la misma página (`web/`) y lee sola la carpeta de osu! (`src-tauri/src/main.rs`, el equivalente de
+`tools/serve.js` sin Node). Lo que no está en tu PC (perfil, base de mapas, .osu que no tenés) lo pide a la web publicada.
+
+- Abrirla mientras se programa: `npm run app` (la primera compilación tarda unos minutos).
+- Armar el instalador: `npm run app:build` → `src-tauri/target/release/bundle/nsis/`.
+- Busca osu! en `settings.json` (carpeta de datos de la app), `OSU_DIR` y lugares habituales de todos los discos.
+- Necesita Rust (rustup) y "Desarrollo para el escritorio con C++" de Visual Studio Build Tools.

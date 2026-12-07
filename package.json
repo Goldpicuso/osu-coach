@@ -8,7 +8,9 @@
     "build": "node tools/build.mjs",
     "start": "node tools/serve.js",
     "deploy": "wrangler deploy",
-    "preview": "wrangler dev"
+    "preview": "wrangler dev",
+    "app": "tauri dev",
+    "app:build": "tauri build"
   },
   "keywords": [],
   "author": "",
@@ -22,6 +24,7 @@
     "rosu-pp-js": "^4.0.1"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0",
     "esbuild": "^0.28.2",
     "wrangler": "^4.171.1"
   }

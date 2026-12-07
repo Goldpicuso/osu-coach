@@ -17,3 +17,7 @@ web/demo-data.js
 Replay-prueba/
 .claude/
 prueba-dist/
+
+# app de escritorio (Tauri)
+src-tauri/target/
+src-tauri/gen/

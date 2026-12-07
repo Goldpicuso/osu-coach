@@ -27,23 +27,29 @@
   const API = (window.COACH_API || '').replace(/\/$/, '');
   const apiUrl = (p) => `${API}/api/${p}`;
   const STABLE = new Set(['ranked', 'approved', 'loved']);
-  const state = { local: false, online: false, db: null, beatmaps: new Map(), viewer: null, viewerCtl: null, replays: new Map() };
+  // local: hay acceso a tu carpeta de osu! (serve.js o la app de escritorio). desktop: es la app de escritorio,
+  // que usa la base publicada y los servidores publicados para lo que no está en tu PC.
+  const state = { local: false, desktop: false, online: false, db: null, beatmaps: new Map(), viewer: null, viewerCtl: null, replays: new Map() };
 
   async function checkLocal() {
     try {
       const j = await (await fetch(apiUrl('status'))).json();
-      state.local = !!j.local; state.online = true;
-    } catch { state.local = false; state.online = false; }
+      state.local = !!j.local; state.desktop = !!j.desktop; state.online = true;
+    } catch { state.local = false; state.desktop = false; state.online = false; }
   }
 
   async function loadDb() {
     if (state.db) return state.db;
     let ranked, localOnly = [];
-    if (state.local) {
+    if (state.local && !state.desktop) {
       const j = await (await fetch(apiUrl('maps'))).json();
       ranked = j.maps; localOnly = j.localOnly;
     } else {
       ranked = L.decodeMaps(await (await fetch('data/maps.json')).json());
+      if (state.desktop) { // marca los mapas que ya tenés en tu carpeta Songs
+        const have = new Set((await (await fetch(apiUrl('owned'))).json()).md5s);
+        for (const m of ranked) m.owned = have.has(m.md5);
+      }
     }
     const all = [...ranked, ...localOnly];
     for (const m of ranked) m.status ??= 'ranked';
@@ -993,7 +999,7 @@
         {
           status.textContent = `Preparando mapas de tu top que no están en la base (${++doneN} de ${missing.length})…`;
           let info = null;
-          if (state.local) {
+          if (state.local && !state.desktop) {
             const j = await (await fetch(apiUrl(`mapinfo/${s.beatmapId}`))).json();
             if (!j.error) info = j;
           } else {
