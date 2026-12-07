@@ -27,7 +27,7 @@ const VOLATILE = new Set(['qualified', 'pending', 'wip']);
 const t0 = Date.now();
 
 const get = async (path, as = 'text') => {
-  const r = await fetch(`${site}/${path}`, { cache: 'no-store' });
+  const r = await fetch(`${site}/${path}?t=${Date.now()}`, { cache: 'no-store' }); // ?t=: sin caché de Cloudflare
   if (!r.ok) throw new Error(`No pude bajar ${site}/${path} (${r.status})`);
   return as === 'json' ? r.json() : Buffer.from(await r.arrayBuffer());
 };

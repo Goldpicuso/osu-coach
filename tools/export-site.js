@@ -5,7 +5,14 @@
 import { readFile, writeFile, mkdir, copyFile, rm } from 'node:fs/promises';
 import { toRow, makeData, SITE_FILES, HEADERS } from './map-rows.js';
 
-const api = (process.argv[2] || '').replace(/\/$/, '');
+// Con --solo-pagina: deja la base que ya está publicada (la baja de la página) y solo actualiza el código.
+//   Sirve cuando cambiaste la página pero tu cache/ está atrasada respecto de la base publicada.
+const argv = process.argv.slice(2);
+const api = (argv.find((a) => !a.startsWith('--')) || '').replace(/\/$/, '');
+const ONLY_PAGE = argv.includes('--solo-pagina');
+const SITE = 'https://osu-coach.osucoach.workers.dev';
+const published = ONLY_PAGE ? await (await fetch(`${SITE}/data/maps.json?t=${Date.now()}`, { cache: 'no-store' })).text() : null;
+if (ONLY_PAGE && !published.startsWith('{')) throw new Error('No pude bajar la base publicada');
 const root = new URL('../', import.meta.url);
 const dist = new URL('../dist/', import.meta.url);
 const load = async (f) => { try { return JSON.parse(await readFile(new URL(`cache/${f}`, root), 'utf8')); } catch { return {}; } };
@@ -25,6 +32,12 @@ await writeFile(new URL('index.html', dist), html);
 await writeFile(new URL('_headers', dist), HEADERS);
 // Lista de archivos de la página: la actualización automática (tools/update-maps.js) los vuelve a publicar tal cual.
 await writeFile(new URL('files.json', dist), JSON.stringify([...SITE_FILES, 'config.js']));
+
+if (ONLY_PAGE) {
+  await writeFile(new URL('data/maps.json', dist), published);
+  console.log(`dist/ listo · solo la página (base publicada: ${JSON.parse(published).maps.length} mapas)${api ? ` · API ${api}` : ''}`);
+  process.exit(0);
+}
 
 // 2) base de mapas: columnas fijas para que pese poco
 const ranked = await load('ranked-maps.json');

@@ -5,6 +5,10 @@
 //   GET /api/osu/:id        → { osu }                    (el .osu por id de dificultad)
 //   GET /api/user/:nombre   → { user, scores }           (perfil + top 100)
 //   GET /api/status         → { online: true }
+//   GET /api/login?return=… → manda a iniciar sesión en osu! (OAuth, permiso "identify")
+//   GET /api/callback       → osu! vuelve acá; volvemos a la página con #login=<id, nombre, avatar>
+//     (el token del usuario se usa una sola vez para saber quién es y se descarta: no guardamos nada)
+//     La "Application Callback URL" de la app de osu! tiene que ser  https://<este worker>/api/callback
 // Secretos (wrangler secret put): OSU_CLIENT_ID, OSU_CLIENT_SECRET
 
 const BASE = 'https://osu.ppy.sh';
@@ -41,6 +45,45 @@ async function osuFile(id) {
 }
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
+// Páginas a las que se puede volver después de iniciar sesión.
+const RETURN_OK = /^https:\/\/osu-coach\.osucoach\.workers\.dev\/|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//;
+const DEFAULT_RETURN = 'https://osu-coach.osucoach.workers.dev/';
+const b64 = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64 = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)));
+const redirect = (to, cookie) => new Response(null, { status: 302, headers: { Location: to, 'Cache-Control': 'no-store', ...(cookie ? { 'Set-Cookie': cookie } : {}) } });
+
+async function login(url, env) {
+  const ret = url.searchParams.get('return') || DEFAULT_RETURN;
+  const nonce = crypto.randomUUID();
+  const state = b64(JSON.stringify({ n: nonce, r: RETURN_OK.test(ret) ? ret : DEFAULT_RETURN }));
+  const go = new URL('/oauth/authorize', BASE);
+  go.search = new URLSearchParams({ client_id: String(env.OSU_CLIENT_ID).trim(), redirect_uri: `${url.origin}/api/callback`, response_type: 'code', scope: 'identify', state }).toString();
+  // El nonce va también en una cookie: así el callback sabe que el inicio de sesión empezó acá.
+  return redirect(go.toString(), `oc_state=${nonce}; Path=/api/callback; Max-Age=600; HttpOnly; Secure; SameSite=Lax`);
+}
+
+async function callback(url, req, env) {
+  let st;
+  try { st = JSON.parse(unb64(url.searchParams.get('state') || '')); } catch { st = null; }
+  const ret = st && RETURN_OK.test(st.r) ? st.r : DEFAULT_RETURN;
+  const back = (hash) => redirect(`${ret.split('#')[0]}#${hash}`, 'oc_state=; Path=/api/callback; Max-Age=0; HttpOnly; Secure; SameSite=Lax');
+  const cookie = (req.headers.get('Cookie') || '').match(/(?:^|;\s*)oc_state=([\w-]+)/)?.[1];
+  const code = url.searchParams.get('code');
+  if (!code || !st || !cookie || cookie !== st.n) return back('login-error');
+  const t = await fetch(`${BASE}/oauth/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': UA },
+    body: JSON.stringify({ client_id: Number(String(env.OSU_CLIENT_ID).trim()), client_secret: String(env.OSU_CLIENT_SECRET).trim(),
+      grant_type: 'authorization_code', code, redirect_uri: `${url.origin}/api/callback` }),
+  });
+  if (!t.ok) { console.log('login token', t.status, (await t.text()).slice(0, 200)); return back('login-error'); }
+  const { access_token } = await t.json();
+  const me = await fetch(`${BASE}/api/v2/me/osu`, { headers: { Authorization: `Bearer ${access_token}`, Accept: 'application/json', 'User-Agent': UA } });
+  if (!me.ok) return back('login-error');
+  const u = await me.json();
+  return back(`/perfil?login=${b64(JSON.stringify({ id: u.id, username: u.username, avatar: u.avatar_url }))}`);
+}
+
 const json = (o, status = 200, cache = 'no-store') =>
   new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': cache, ...cors } });
 
@@ -51,6 +94,8 @@ export default {
     const [, , what, arg] = url.pathname.split('/'); // /api/<what>/<arg>
     try {
       if (what === 'status') return json({ online: true });
+      if (what === 'login') return login(url, env);
+      if (what === 'callback') return callback(url, req, env);
 
       if (what === 'beatmap' && /^[0-9a-f]{32}$/.test(arg)) {
         // caché por md5 (un mapa nunca cambia sin cambiar su md5)

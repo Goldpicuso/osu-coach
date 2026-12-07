@@ -16,7 +16,10 @@ node tools/export-site.js https://osu-coach-api.osucoach.workers.dev
 npx wrangler deploy
 ```
 
-Ojo: `export-site.js` arma la base desde `cache/`. Si tu `cache/` está atrasada respecto de lo que ya sumó
+**Si solo cambiaste la página** (no la base), usá `node tools/export-site.js https://osu-coach-api.osucoach.workers.dev --solo-pagina`
+en vez del paso 3: deja la base que ya está publicada tal cual.
+
+Ojo: `export-site.js` (sin `--solo-pagina`) arma la base desde `cache/`. Si tu `cache/` está atrasada respecto de lo que ya sumó
 la actualización automática, esos mapas desaparecen hasta la próxima corrida automática (que los vuelve a sumar).
 Para no perder nada, antes corré `node tools/fetch-ranked.js` (baja solo lo que falta).
 
@@ -56,6 +59,15 @@ cambian con un deploy. GitHub Actions es gratis (repos públicos: sin límite de
   el último paso del workflow intenta evitarlo), entrá a *Actions* y tocá *Enable workflow*.
 - Cuando cambies código y quieras que el repositorio lo tenga: `git add -A`, `git commit -m "..."`, `git push`.
   (La página se sigue publicando desde tu PC con los pasos de arriba; el workflow solo toca `data/maps.json`.)
+
+## Iniciar sesión con osu! y descargas
+
+- **Iniciar sesión:** el botón "Iniciar sesión con osu!" va a `/api/login` del Worker, que manda a osu! (OAuth,
+  permiso `identify`). osu! vuelve a `/api/callback`; el Worker pregunta quién sos y vuelve a la página con tu
+  id, nombre y avatar, que quedan guardados en el navegador. "Tu perfil" se carga solo. No se guardan tokens.
+  En la app de OAuth de osu! (osu.ppy.sh → Configuración → OAuth) la **Application Callback URL** tiene que ser
+  `https://osu-coach-api.osucoach.workers.dev/api/callback`.
+- **Descargas (.osz):** salen del espejo **osu.direct** (`https://osu.direct/api/d/<setId>`), sin iniciar sesión.
 
 ## Actualizar la API (si cambia worker/index.js)
 

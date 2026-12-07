@@ -8,6 +8,8 @@
   const f1 = (n) => (n ?? 0).toFixed(1), f2 = (n) => (n ?? 0).toFixed(2);
   const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
   const cover = (set, kind = 'cover') => (set ? `https://assets.ppy.sh/beatmaps/${set}/covers/${kind}.jpg` : '');
+  // Descargas desde un espejo (osu.direct): no hace falta iniciar sesión en osu! y tiene también qualified/pending.
+  const mirror = (setId) => `https://osu.direct/api/d/${setId}`;
   const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)] ?? 0; };
   const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -172,7 +174,7 @@
       return;
     }
     box.innerHTML = `
-      <div class="note">Las descargas son las oficiales de osu!: necesitás tener la sesión iniciada en <b>osu.ppy.sh</b> en este navegador. Si el navegador pregunta si permitís varias descargas, decile que sí.</div>
+      <div class="note">Los mapas se bajan de <b>osu.direct</b> (un espejo de osu!): no hace falta iniciar sesión. Si el navegador pregunta si permitís varias descargas, decile que sí.</div>
       <div class="packbar">
         <button class="btn pri" id="packAll">⬇ Descargar todos (${pack.length})</button>
         <button class="btn" id="packCopy">Copiar links</button>
@@ -185,7 +187,7 @@
           <div style="min-width:0"><div class="t">${esc(p.artist)} - ${esc(p.title)}</div><div class="v">[${esc(p.version)}] · ★${f2(p.stars)}</div></div>
           <div></div>
           <div class="acts">
-            <a href="https://osu.ppy.sh/beatmapsets/${p.setId}/download" data-dl="${i}">⬇ .osz</a>
+            <a href="${mirror(p.setId)}" data-dl="${i}">⬇ .osz</a>
             ${p.beatmapId ? `<a href="osu://b/${p.beatmapId}">osu!direct</a>` : ''}
             <button data-rm="${i}">✕</button>
           </div>
@@ -208,13 +210,13 @@
         $('#packStatus').textContent = `Bajando ${i + 1} de ${pack.length}…`;
         const f = document.createElement('iframe');
         f.style.display = 'none';
-        f.src = `https://osu.ppy.sh/beatmapsets/${pack[i].setId}/download`;
+        f.src = mirror(pack[i].setId);
         document.body.appendChild(f);
         setTimeout(() => f.remove(), 60000);
         $(`.pitem[data-i="${i}"]`)?.classList.add('done');
         await new Promise((r) => setTimeout(r, 2500));
       }
-      $('#packStatus').textContent = 'Listo. Si no bajó nada, iniciá sesión en osu.ppy.sh y probá de nuevo.';
+      $('#packStatus').textContent = 'Listo. Si alguno no bajó, tocá su ⬇ .osz.';
       btn.disabled = false;
     };
   }
@@ -255,7 +257,7 @@
       <div class="actions">
         ${id ? `<a href="https://osu.ppy.sh/b/${id}" target="_blank" rel="noopener">abrir en osu!</a>` : ''}
         ${id ? `<a href="osu://b/${id}" title="Requiere osu!supporter">osu!direct</a>` : ''}
-        ${set ? `<a href="https://osu.ppy.sh/beatmapsets/${set}/download" title="Descarga oficial (con tu sesión de osu! abierta)">⬇ .osz</a>` : ''}
+        ${set ? `<a href="${mirror(set)}" title="Descarga desde osu.direct (sin iniciar sesión)">⬇ .osz</a>` : ''}
         <button data-similar="${m.md5 ?? ''}">parecidos</button>
         ${set && m.md5 ? `<button data-pack="${m.md5}">${packHas(m) ? '✓ en el pack' : '+ pack'}</button>` : ''}
       </div>
@@ -1049,9 +1051,46 @@
     </section>`;
   }
 
+  // ---------- sesión con osu! ----------
+  // El Worker hace el inicio de sesión (OAuth de osu!) y vuelve con #/perfil?login=<id, nombre, avatar>.
+  // Solo guardamos eso en este navegador: no hay contraseñas ni tokens.
+  const LOGIN_KEY = 'osu-coach-login';
+  let me = null;
+  try { me = JSON.parse(localStorage.getItem(LOGIN_KEY) || 'null'); } catch { me = null; }
+  let loginMsg = '';
+  {
+    const m = location.hash.match(/[?&]login=([\w-]+)/);
+    if (m) {
+      try {
+        const bin = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
+        me = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
+        localStorage.setItem(LOGIN_KEY, JSON.stringify(me));
+        localStorage.setItem('osu-coach-user', me.username);
+      } catch { me = null; }
+      history.replaceState(null, '', '#/perfil');
+    } else if (location.hash.startsWith('#login-error')) {
+      loginMsg = 'No se pudo iniciar sesión con osu!. Probá de nuevo.';
+      history.replaceState(null, '', '#/perfil');
+    }
+  }
+  function renderUser() {
+    const box = $('#navUser');
+    if (state.local || !API) { box.hidden = true; return; } // en la versión local no hace falta
+    box.hidden = false;
+    box.innerHTML = me
+      ? `<a class="me" href="#/perfil" title="Tu perfil"><img src="${esc(me.avatar || '')}" alt="">${esc(me.username)}</a><button class="out" id="logout" title="Cerrar sesión">✕</button>`
+      : `<a class="btn pri login" href="${apiUrl('login')}?return=${encodeURIComponent(location.origin + location.pathname)}">Iniciar sesión con osu!</a>`;
+    const out = $('#logout');
+    if (out) out.onclick = () => { me = null; localStorage.removeItem(LOGIN_KEY); renderUser(); };
+  }
+
   // ---------- inicio ----------
   (async () => {
     await checkLocal();
+    renderUser();
+    if (loginMsg) $('#uStatus').textContent = loginMsg;
+    // Con la sesión iniciada, "Tu perfil" se carga solo con tus top plays.
+    if (me && location.hash.startsWith('#/perfil')) { uInput.value = me.username; runProfile(me.username); }
     savePack();
     route();
     loadRecent().catch(() => {});
