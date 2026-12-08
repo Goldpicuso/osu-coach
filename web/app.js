@@ -1111,7 +1111,7 @@
   function initSkill(db) {
     const sel = $('#kFocus'), stars = $('#kStars'), bpm = $('#kBpm');
     renderSkillFilters();
-    sel.innerHTML = SKILLS.map((id) => `<option value="${id}">${esc(t(L.FOCUS[id].label))}</option>`).join('');
+    sel.innerHTML = SKILLS.filter((id) => L.FOCUS[id]).map((id) => `<option value="${id}">${esc(t(L.FOCUS[id].label))}</option>`).join('');
     stars.oninput = bpm.oninput = () => { skillTyped = true; };
     $('#kForm').onsubmit = (e) => {
       e.preventDefault();

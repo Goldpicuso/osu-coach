@@ -3,6 +3,7 @@
 // Uso: node tools/export-site.js [url del worker]
 //   ej: node tools/export-site.js https://osu-coach-api.tunombre.workers.dev
 import { readFile, writeFile, mkdir, copyFile, rm } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { toRow, makeData, SITE_FILES, HEADERS } from './map-rows.js';
 
 // Con --solo-pagina: deja la base que ya está publicada (la baja de la página) y solo actualiza el código.
@@ -25,8 +26,11 @@ for (const f of SITE_FILES) {
   await copyFile(new URL(`web/${f}`, root), new URL(f, dist));
 }
 await writeFile(new URL('config.js', dist), `window.COACH_API = ${JSON.stringify(api)};\n`);
-// index.html carga config.js antes que app.js
-const html = (await readFile(new URL('index.html', dist), 'utf8')).replace('<script src="lib.js"></script>', '<script src="config.js"></script>\n<script src="lib.js"></script>');
+// index.html carga config.js antes que app.js. lib.js se guarda 1 h en el navegador: con ?v=<huella> se baja
+// el nuevo apenas se publica (si no, app.js nuevo + lib.js viejo = cosas que faltan, como habilidades nuevas).
+const libV = createHash('md5').update(await readFile(new URL('lib.js', dist))).digest('hex').slice(0, 8);
+const html = (await readFile(new URL('index.html', dist), 'utf8')).replace('<script src="lib.js"></script>', `<script src="config.js"></script>\n<script src="lib.js?v=${libV}"></script>`);
+if (!html.includes(`lib.js?v=${libV}`)) throw new Error('No encontré <script src="lib.js"> en index.html');
 await writeFile(new URL('index.html', dist), html);
 // Cabeceras de caché para Cloudflare Pages
 await writeFile(new URL('_headers', dist), HEADERS);
