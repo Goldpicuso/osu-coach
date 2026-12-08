@@ -8,6 +8,7 @@
   // Idioma (web/i18n.js): t('texto en español', { valores }) devuelve el texto en el idioma elegido.
   // Los valores van adentro tal cual: lo que venga de afuera tiene que pasar antes por esc().
   const t = window.I18N.t;
+  const err = window.I18N.err; // mensajes de error que mandan los servidores
   I18N.apply();
   // Las conclusiones del análisis traen [plantilla, valores]; las palabras sueltas (tipo de patrón, ángulo) también se traducen.
   const tr = (x) => (Array.isArray(x) ? t(x[0], Object.fromEntries(Object.entries(x[1]).map(([k, v]) => [k, typeof v === 'string' && /[a-z]/i.test(v) ? t(v) : v]))) : t(x ?? ''));
@@ -30,7 +31,7 @@
   async function desktopDownload(setId) {
     notify(t('Bajando el mapa…'), 60000);
     const r = await fetch(apiUrl(`download/${setId}`)).then((x) => x.json()).catch(() => ({ error: t('No hay conexión.') }));
-    notify(r.ok ? t('✓ Listo: osu! lo está importando') : r.error || t('No se pudo bajar el mapa.'), 5000);
+    notify(r.ok ? t('✓ Listo: osu! lo está importando') : err(r.error) || t('No se pudo bajar el mapa.'), 5000);
     return !!r.ok;
   }
   document.addEventListener('click', (e) => {
@@ -96,7 +97,7 @@
     if (state.beatmaps.has(md5)) return state.beatmaps.get(md5);
     const r = await fetch(apiUrl(`beatmap/${md5}`));
     const j = await r.json();
-    if (!r.ok) throw new Error(j.error || t('No encontré el mapa'));
+    if (!r.ok) throw new Error(err(j.error) || t('No encontré el mapa'));
     state.beatmaps.set(md5, j);
     return j;
   }
@@ -688,7 +689,7 @@
         currentSkin = await promise; show(currentSkin);
         toast(`Skin: ${cleanName(currentSkin.name)}`);
         OsuSkin.save(currentSkin).catch(() => {});
-      } catch (e) { toast(t('No pude cargar el skin ({x})', { x: e.message })); }
+      } catch (e) { toast(t('No pude cargar el skin ({x})', { x: err(e.message) })); }
     }
     $('#skinColors').checked = skinColors;
     $('#skinBtn').onclick = (e) => { e.stopPropagation(); menu.classList.toggle('open'); };
@@ -1022,7 +1023,7 @@
     try {
       const r = await fetch(apiUrl(`user/${encodeURIComponent(name)}`));
       const data = await r.json();
-      if (!r.ok) throw new Error(data.error);
+      if (!r.ok) throw new Error(err(data.error));
       localStorage.setItem('osu-coach-user', data.user.username);
       const db = await loadDb();
       // Huella de cada mapa del top (de la base, o se calcula en el momento)
@@ -1191,7 +1192,7 @@
     if (!e.target.closest('[data-applogin]')) return;
     e.preventDefault();
     const r = await fetch(apiUrl('applogin')).then((x) => x.json()).catch(() => ({ error: t('sin conexión') }));
-    notify(r.ok ? t('Seguí en tu navegador: cuando aceptes, volvés solo acá.') : t('No pude abrir el navegador ({x}).', { x: r.error }), 6000);
+    notify(r.ok ? t('Seguí en tu navegador: cuando aceptes, volvés solo acá.') : t('No pude abrir el navegador ({x}).', { x: err(r.error) }), 6000);
   });
   function renderUser() {
     const box = $('#navUser');
@@ -1233,7 +1234,7 @@
     e.preventDefault();
     const r = await fetch(apiUrl('pickosu')).then((x) => x.json()).catch(() => ({}));
     if (r.ok) location.reload(); // vuelve a cargar replays, skins y mapas con la carpeta nueva
-    else if (r.error) notify(r.error, 6000);
+    else if (r.error) notify(err(r.error), 6000);
   });
 
   // ---------- terminaste un mapa (app de escritorio) ----------
@@ -1279,7 +1280,7 @@
     $('#updGo').onclick = async (e) => {
       e.target.disabled = true; e.target.textContent = t('Actualizando…');
       const r = await fetch(apiUrl('update-install')).then((x) => x.json()).catch(() => ({ error: t('No se pudo actualizar.') }));
-      notify(r.error || t('Listo'), 6000); e.target.disabled = false; e.target.textContent = t('Actualizar');
+      notify(err(r.error) || t('Listo'), 6000); e.target.disabled = false; e.target.textContent = t('Actualizar');
     };
   }
 

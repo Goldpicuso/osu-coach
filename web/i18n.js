@@ -346,7 +346,28 @@
     'Actualizando…': 'Updating…',
     'No se pudo actualizar.': 'Couldn’t update.',
     'Listo': 'Done',
+
+    // ---------- errores que mandan los servidores (worker/index.js, tools/serve.js, src-tauri/src/main.rs) ----------
+    'No encontré el mapa de este replay en osu! (puede ser un mapa no subido o una versión vieja).': 'Couldn’t find this replay’s map on osu! (it may be an unsubmitted map or an old version).',
+    'No encontré el mapa de este replay.': 'Couldn’t find this replay’s map.',
+    'Falta el nombre': 'Missing the name',
+    'no existe': 'doesn’t exist',
+    'no disponible': 'not available',
+    'No hay conexión con el servidor de osu!coach.': 'No connection to the osu!coach server.',
+    'No se pudo bajar el mapa. Probá de nuevo en un rato.': 'Couldn’t download the map. Try again in a bit.',
+    'No pude guardar el mapa.': 'Couldn’t save the map.',
+    'Lo bajé, pero no pude abrir osu!: te muestro el archivo.': 'Downloaded it, but couldn’t open osu!: showing you the file.',
+    'Esa carpeta no parece la de osu!: tiene que tener osu!.exe o la carpeta Songs.': 'That doesn’t look like the osu! folder: it needs osu!.exe or the Songs folder.',
+    'Ya tenés la última versión.': 'You already have the latest version.',
+    'No pude bajar la base de mapas.': 'Couldn’t download the map database.',
+    'No se pudo cargar el lector de .osk': 'Couldn’t load the .osk reader',
   };
+  // Errores con partes que cambian (nombre del jugador, detalle técnico): se traducen por patrón.
+  const EN_PATTERNS = [
+    [/^No encontré al jugador "(.*)"\.$/s, 'Player "$1" not found.'],
+    [/^Error hablando con osu! \((.*)\)\. Probá de nuevo en un rato\.$/s, 'Error talking to osu! ($1). Try again in a bit.'],
+    [/^No se pudo actualizar: (.*)$/s, 'Couldn’t update: $1'],
+  ];
 
   // Idioma: el que elegiste (se guarda en este navegador) o, la primera vez, el del navegador.
   const KEY = 'osu-coach-lang';
@@ -362,6 +383,14 @@
       if (EN[s] != null) out = EN[s]; else missing.add(s);
     }
     return vars ? out.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : out;
+  }
+  // Mensajes de error que vienen de un servidor: si es uno conocido se traduce; si no, queda tal cual.
+  function err(msg) {
+    const s = String(msg ?? '');
+    if (lang !== 'en') return s;
+    if (EN[s] != null) return EN[s];
+    for (const [re, to] of EN_PATTERNS) if (re.test(s)) return s.replace(re, to);
+    return s;
   }
   const norm = (h) => h.replace(/\s+/g, ' ').trim();
   // Traduce lo marcado en el HTML: data-t (el contenido) y data-t-attr="placeholder,title" (atributos).
@@ -389,5 +418,5 @@
     }
   }
 
-  window.I18N = { lang, t, apply, missing, EN };
+  window.I18N = { lang, t, err, apply, missing, EN };
 })();
