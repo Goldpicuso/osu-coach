@@ -22,7 +22,7 @@ export const makeData = (rows) => ({ version: 1, generated: new Date().toISOStri
 
 // Archivos de la página (además de config.js, _headers y data/). La actualización automática los
 // vuelve a bajar de la página publicada para no pisar el código con una versión vieja.
-export const SITE_FILES = ['index.html', 'app.js', 'styles.css', 'lib.js', 'lib.js.map', 'viewer.js', 'skin.js', 'logo.svg'];
+export const SITE_FILES = ['index.html', 'i18n.js', 'app.js', 'styles.css', 'lib.js', 'lib.js.map', 'viewer.js', 'skin.js', 'logo.svg'];
 // Seguridad en toda la página: no se puede meter dentro de otra página (clickjacking), el navegador no adivina
 // tipos de archivo, no se manda la dirección completa a otros sitios y no se piden cámara/micrófono/ubicación.
 export const HEADERS = [

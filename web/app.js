@@ -5,6 +5,12 @@
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // Idioma (web/i18n.js): t('texto en español', { valores }) devuelve el texto en el idioma elegido.
+  // Los valores van adentro tal cual: lo que venga de afuera tiene que pasar antes por esc().
+  const t = window.I18N.t;
+  I18N.apply();
+  // Las conclusiones del análisis traen [plantilla, valores]; las palabras sueltas (tipo de patrón, ángulo) también se traducen.
+  const tr = (x) => (Array.isArray(x) ? t(x[0], Object.fromEntries(Object.entries(x[1]).map(([k, v]) => [k, typeof v === 'string' && /[a-z]/i.test(v) ? t(v) : v]))) : t(x ?? ''));
   const f1 = (n) => (n ?? 0).toFixed(1), f2 = (n) => (n ?? 0).toFixed(2);
   const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
   const cover = (set, kind = 'cover') => (set ? `https://assets.ppy.sh/beatmaps/${set}/covers/${kind}.jpg` : '');
@@ -22,9 +28,9 @@
   }
   // App de escritorio: los ⬇ .osz se bajan acá y se le pasan a osu!, que los importa solo.
   async function desktopDownload(setId) {
-    notify('Bajando el mapa…', 60000);
-    const r = await fetch(apiUrl(`download/${setId}`)).then((x) => x.json()).catch(() => ({ error: 'No hay conexión.' }));
-    notify(r.ok ? '✓ Listo: osu! lo está importando' : r.error || 'No se pudo bajar el mapa.', 5000);
+    notify(t('Bajando el mapa…'), 60000);
+    const r = await fetch(apiUrl(`download/${setId}`)).then((x) => x.json()).catch(() => ({ error: t('No hay conexión.') }));
+    notify(r.ok ? t('✓ Listo: osu! lo está importando') : r.error || t('No se pudo bajar el mapa.'), 5000);
     return !!r.ok;
   }
   document.addEventListener('click', (e) => {
@@ -90,7 +96,7 @@
     if (state.beatmaps.has(md5)) return state.beatmaps.get(md5);
     const r = await fetch(apiUrl(`beatmap/${md5}`));
     const j = await r.json();
-    if (!r.ok) throw new Error(j.error || 'No encontré el mapa');
+    if (!r.ok) throw new Error(j.error || t('No encontré el mapa'));
     state.beatmaps.set(md5, j);
     return j;
   }
@@ -206,13 +212,13 @@
     state.viewer?.destroy(); state.viewer = null;
     const out = $('#a-result');
     $('#a-start').hidden = true;
-    out.innerHTML = `<div class="loading"><div class="spin"></div>Analizando ${esc(label)}…</div>`;
+    out.innerHTML = `<div class="loading"><div class="spin"></div>${t('Analizando {x}…', { x: esc(label) })}</div>`;
     window.scrollTo({ top: 0 });
     try {
       const rep = await L.readReplay(bytes);
-      if (rep.ruleset !== 0) throw new Error('Por ahora solo se pueden analizar replays de osu!standard.');
-      if (!rep.score.replay?.frames?.length) throw new Error('Este replay no tiene datos del cursor (pasa con scores bajados sin replay).');
-      const bm = await getBeatmap(rep.md5).catch((e) => { throw new Error(state.online ? e.message : 'no hay conexión con el servidor'); });
+      if (rep.ruleset !== 0) throw new Error(t('Por ahora solo se pueden analizar replays de osu!standard.'));
+      if (!rep.score.replay?.frames?.length) throw new Error(t('Este replay no tiene datos del cursor (pasa con scores bajados sin replay).'));
+      const bm = await getBeatmap(rep.md5).catch((e) => { throw new Error(state.online ? e.message : t('no hay conexión con el servidor')); });
       await tick();
       const { analysis, viewer } = L.analyzeReplay(rep, bm.osu);
       viewer.audio = bm.audio ? (bm.audio.startsWith('/') ? API + bm.audio : bm.audio) : null;
@@ -223,7 +229,7 @@
       });
       renderAnalysis({ analysis, viewer, sections });
     } catch (e) {
-      out.innerHTML = `<div class="error">No pude analizar este replay: ${esc(e.message)}</div><p style="text-align:center"><button class="btn" id="aBack">← Abrir otro</button></p>`;
+      out.innerHTML = `<div class="error">${t('No pude analizar este replay: {x}', { x: esc(e.message) })}</div><p style="text-align:center"><button class="btn" id="aBack">${t('← Abrir otro')}</button></p>`;
       $('#aBack').onclick = () => { out.innerHTML = ''; $('#a-start').hidden = false; };
       console.error(e);
     }
@@ -237,7 +243,7 @@
   function savePack() {
     localStorage.setItem('osu-coach-pack', JSON.stringify(pack));
     const c = $('#packCount'); c.hidden = !pack.length; c.textContent = pack.length;
-    $$('[data-pack]').forEach((b) => { const m = cardMaps.get(b.dataset.pack); if (m) b.textContent = packHas(m) ? '✓ en el pack' : '+ pack'; });
+    $$('[data-pack]').forEach((b) => { const m = cardMaps.get(b.dataset.pack); if (m) b.textContent = packHas(m) ? t('✓ en el pack') : t('+ pack'); });
     if (!$('#view-descargas').hidden) renderPack();
   }
   function addToPack(maps) {
@@ -257,21 +263,21 @@
       return;
     }
     const all = e.target.closest('[data-packall]');
-    if (all) { addToPack(all.dataset.packall.split(',').map((k) => cardMaps.get(k))); all.textContent = '✓ agregados al pack'; }
+    if (all) { addToPack(all.dataset.packall.split(',').map((k) => cardMaps.get(k))); all.textContent = t('✓ agregados al pack'); }
   });
 
   function renderPack() {
     const box = $('#packBox');
     if (!pack.length) {
-      box.innerHTML = '<div class="empty">Tu pack está vacío. Tocá "+ pack" en cualquier mapa recomendado (o "agregar todos" en una sección).</div>';
+      box.innerHTML = `<div class="empty">${t('Tu pack está vacío. Tocá "+ pack" en cualquier mapa recomendado (o "agregar todos" en una sección).')}</div>`;
       return;
     }
     box.innerHTML = `
-      <div class="note">Los mapas se bajan de <b>osu.direct</b> (un espejo de osu!): no hace falta iniciar sesión. Si el navegador pregunta si permitís varias descargas, decile que sí.</div>
+      <div class="note">${t('Los mapas se bajan de <b>osu.direct</b> (un espejo de osu!): no hace falta iniciar sesión. Si el navegador pregunta si permitís varias descargas, decile que sí.')}</div>
       <div class="packbar">
-        <button class="btn pri" id="packAll">⬇ Descargar todos (${pack.length})</button>
-        <button class="btn" id="packCopy">Copiar links</button>
-        <button class="btn" id="packClear">Vaciar pack</button>
+        <button class="btn pri" id="packAll">${t('⬇ Descargar todos ({n})', { n: pack.length })}</button>
+        <button class="btn" id="packCopy">${t('Copiar links')}</button>
+        <button class="btn" id="packClear">${t('Vaciar pack')}</button>
         <span class="muted" id="packStatus" style="font-weight:700"></span>
       </div>
       ${pack.map((p, i) => `
@@ -285,10 +291,10 @@
             <button data-rm="${i}">✕</button>
           </div>
         </div>`).join('')}`;
-    $('#packClear').onclick = () => { if (confirm('¿Vaciar el pack?')) { pack = []; savePack(); } };
+    $('#packClear').onclick = () => { if (confirm(t('¿Vaciar el pack?'))) { pack = []; savePack(); } };
     $('#packCopy').onclick = async () => {
       await navigator.clipboard.writeText(pack.map((p) => `https://osu.ppy.sh/beatmapsets/${p.setId}`).join('\n'));
-      $('#packStatus').textContent = 'Links copiados ✓';
+      $('#packStatus').textContent = t('Links copiados ✓');
     };
     box.onclick = (e) => {
       const rm = e.target.closest('[data-rm]');
@@ -300,7 +306,7 @@
     $('#packAll').onclick = async () => {
       const btn = $('#packAll'); btn.disabled = true;
       for (let i = 0; i < pack.length; i++) {
-        $('#packStatus').textContent = `Bajando ${i + 1} de ${pack.length}…`;
+        $('#packStatus').textContent = t('Bajando {i} de {n}…', { i: i + 1, n: pack.length });
         if (state.desktop) { // la app los baja uno por uno y osu! los importa
           if (await desktopDownload(pack[i].setId)) $(`.pitem[data-i="${i}"]`)?.classList.add('done');
           continue;
@@ -313,7 +319,7 @@
         $(`.pitem[data-i="${i}"]`)?.classList.add('done');
         await new Promise((r) => setTimeout(r, 2500));
       }
-      $('#packStatus').textContent = 'Listo. Si alguno no bajó, tocá su ⬇ .osz.';
+      $('#packStatus').textContent = t('Listo. Si alguno no bajó, tocá su ⬇ .osz.');
       btn.disabled = false;
     };
   }
@@ -325,38 +331,38 @@
   function statusTag(m) {
     const st = m.status ?? 'ranked', d = m.rankedDate ? new Date(m.rankedDate).toLocaleDateString() : '';
     const year = m.rankedDate ? m.rankedDate.slice(0, 4) : '';
-    if (st === 'loved') return `<span class="tag loved" title="Loved${d ? ` el ${d}` : ''}: no da pp">LOVED ♥${year ? ` ${year}` : ''}</span>`;
-    if (st === 'qualified') return `<span class="tag qualified" title="Qualified${d ? ` el ${d}` : ''}: se rankea en unos días si nadie lo objeta">QUALIFIED</span>`;
-    if (st === 'pending' || st === 'wip') return '<span class="tag pending" title="Pending: todavía no está rankeado y puede cambiar">PENDING</span>';
-    if (isNew(m)) return `<span class="tag nuevo" title="Rankeado el ${d}">✦ NUEVO</span>`;
+    if (st === 'loved') return `<span class="tag loved" title="${d ? t('Loved el {d}: no da pp', { d }) : t('Loved: no da pp')}">LOVED ♥${year ? ` ${year}` : ''}</span>`;
+    if (st === 'qualified') return `<span class="tag qualified" title="${d ? t('Qualified el {d}: se rankea en unos días si nadie lo objeta', { d }) : t('Qualified: se rankea en unos días si nadie lo objeta')}">QUALIFIED</span>`;
+    if (st === 'pending' || st === 'wip') return `<span class="tag pending" title="${t('Pending: todavía no está rankeado y puede cambiar')}">PENDING</span>`;
+    if (isNew(m)) return `<span class="tag nuevo" title="${t('Rankeado el {d}', { d })}">${t('✦ NUEVO')}</span>`;
     return year ? `<span class="tag ranked">${st === 'approved' ? 'APPROVED' : 'RANKED'} ${year}</span>` : '';
   }
 
-  function mapCard(m, { score, label = 'encaja', ppKey = 'nm' } = {}) {
+  function mapCard(m, { score, label = t('encaja'), ppKey = 'nm' } = {}) {
     const set = m.setId, id = m.beatmapId;
     if (m.md5) cardMaps.set(m.md5, m);
     return `
     <div class="map" data-md5="${m.md5 ?? ''}">
-      <div class="cv" style="background-image:url('${cover(set, 'list@2x')}')">${set ? `<div class="play" data-set="${set}" title="Escuchar">▶</div>` : ''}</div>
+      <div class="cv" style="background-image:url('${cover(set, 'list@2x')}')">${set ? `<div class="play" data-set="${set}" title="${t('Escuchar')}">▶</div>` : ''}</div>
       <div class="info">
         <div class="t">${esc(m.title)}</div>
         <div class="a">${esc(m.artist)}</div>
         <div class="v">[${esc(m.version)}]</div>
-        <div class="badges">${starBadge(m.stars)}${statusTag(m)}${m.owned ? '<span class="tag owned">✓ LO TENÉS</span>' : ''}</div>
+        <div class="badges">${starBadge(m.stars)}${statusTag(m)}${m.owned ? `<span class="tag owned">${t('✓ LO TENÉS')}</span>` : ''}</div>
       </div>
       <div class="mid">
         ${score != null ? `<div class="fit">${Math.round(score)}% ${label}</div>` : ''}
-        <div class="by">mapeado por <b>${esc(m.creator)}</b></div>
+        <div class="by">${t('mapeado por <b>{x}</b>', { x: esc(m.creator) })}</div>
         <div class="by">${mmss(m.length)} · ${Math.round(m.bpm)} BPM</div>
-        ${m.pp?.[ppKey] ? `<div class="pp" title="pp aproximado · sin mods: SS ${m.pp.nm?.ss}pp / 98% ${m.pp.nm?.[98]}pp · con DT: SS ${m.pp.dt?.ss ?? '?'}pp / 98% ${m.pp.dt?.[98] ?? '?'}pp">≈ <b>${m.pp[ppKey].ss}pp</b> SS · ${m.pp[ppKey][98]}pp 98%${ppKey === 'dt' ? ' (DT)' : ''}</div>` : ''}
+        ${m.pp?.[ppKey] ? `<div class="pp" title="${t('pp aproximado · sin mods: SS {a}pp / 98% {b}pp · con DT: SS {c}pp / 98% {d}pp', { a: m.pp.nm?.ss, b: m.pp.nm?.[98], c: m.pp.dt?.ss ?? '?', d: m.pp.dt?.[98] ?? '?' })}">≈ <b>${m.pp[ppKey].ss}pp</b> SS · ${m.pp[ppKey][98]}pp 98%${ppKey === 'dt' ? ' (DT)' : ''}</div>` : ''}
       </div>
       <div class="stats"><span>AR</span>${f1(m.ar)}<span>CS</span>${f1(m.cs)}<span>OD</span>${f1(m.od)}<span>HP</span>${f1(m.hp)}</div>
       <div class="actions">
-        ${id ? `<a href="https://osu.ppy.sh/b/${id}" target="_blank" rel="noopener">abrir en osu!</a>` : ''}
-        ${id ? `<a href="osu://b/${id}" title="Requiere osu!supporter">osu!direct</a>` : ''}
-        ${set ? `<a href="${mirror(set)}" title="Descarga desde osu.direct (sin iniciar sesión)">⬇ .osz</a>` : ''}
-        <button data-similar="${m.md5 ?? ''}">parecidos</button>
-        ${set && m.md5 ? `<button data-pack="${m.md5}">${packHas(m) ? '✓ en el pack' : '+ pack'}</button>` : ''}
+        ${id ? `<a href="https://osu.ppy.sh/b/${id}" target="_blank" rel="noopener">${t('abrir en osu!')}</a>` : ''}
+        ${id ? `<a href="osu://b/${id}" title="${t('Requiere osu!supporter')}">osu!direct</a>` : ''}
+        ${set ? `<a href="${mirror(set)}" title="${t('Descarga desde osu.direct (sin iniciar sesión)')}">⬇ .osz</a>` : ''}
+        <button data-similar="${m.md5 ?? ''}">${t('parecidos')}</button>
+        ${set && m.md5 ? `<button data-pack="${m.md5}">${packHas(m) ? t('✓ en el pack') : t('+ pack')}</button>` : ''}
       </div>
     </div>`;
   }
@@ -388,7 +394,7 @@
     const title = restS.replace(/ \[[^\]]*\]$/, ''), version = restS.match(/\[([^\]]*)\]$/)?.[1];
     const setId = A.map.setId;
     $('#a-result').innerHTML = `
-    <div style="display:flex;justify-content:flex-end;margin-top:18px"><button class="btn" id="aNew">← Analizar otro replay</button></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:18px"><button class="btn" id="aNew">${t('← Analizar otro replay')}</button></div>
     <div class="hero" style="margin-top:10px">
       <div class="bg" style="background-image:url('${cover(setId)}')"></div>
       <div class="in">
@@ -396,14 +402,14 @@
         <div>
           <h1>${esc(title)}</h1>
           <div class="artist">${esc(artist)}</div>
-          <div class="ver">[${esc(version)}] <small>mapeado por ${esc(A.map.mapper)}</small></div>
+          <div class="ver">[${esc(version)}] <small>${t('mapeado por {x}', { x: esc(A.map.mapper) })}</small></div>
           <div class="chips">
             ${starBadge(A.map.stars)}
             <span class="chip"><b>BPM</b>${A.map.bpm}</span>
             <span class="chip"><b>AR</b>${f1(A.map.ar)}</span>
             <span class="chip"><b>OD</b>${f1(A.map.od)}</span>
             <span class="chip"><b>CS</b>${f1(A.map.cs)}</span>
-            <span class="chip"><b>NOTAS</b>${A.map.objects}</span>
+            <span class="chip"><b>${t('NOTAS')}</b>${A.map.objects}</span>
             <span class="tag mods">${esc(A.map.mods)}</span>
             <span class="tag client">${esc(A.client.toUpperCase())}</span>
           </div>
@@ -416,13 +422,13 @@
             <span style="color:var(--meh)">${sc.count50}</span><span style="color:var(--miss)">${sc.misses}✕</span>
           </div>
           <div class="combo">combo ${sc.maxCombo}x / ${sc.fullCombo}x · ${esc(sc.player)}${sc.failedAt != null ? ' · fail' : ''}</div>
-          ${A.pp ? `<div class="pplay" title="pp aproximado (puede diferir un poco del oficial)">≈ <b>${A.pp.pp}pp</b>${A.pp.fcPp > A.pp.pp ? ` · con FC: ${A.pp.fcPp}pp` : ''}${A.pp.failed ? ' · (si lo pasabas)' : ''}</div>` : ''}
+          ${A.pp ? `<div class="pplay" title="${t('pp aproximado (puede diferir un poco del oficial)')}">≈ <b>${A.pp.pp}pp</b>${A.pp.fcPp > A.pp.pp ? t(' · con FC: {x}pp', { x: A.pp.fcPp }) : ''}${A.pp.failed ? t(' · (si lo pasabas)') : ''}</div>` : ''}
         </div>
       </div>
     </div>
 
     <section>
-      <h2>Tu replay <small>mirá cada error en cámara lenta</small></h2>
+      <h2>${t('Tu replay')} <small>${t('mirá cada error en cámara lenta')}</small></h2>
       <div class="viewer">
         <div>
           <div class="stage">
@@ -433,30 +439,30 @@
           <div class="scrub" id="scrub"><div class="prog" id="prog"></div><div class="head" id="head"></div></div>
           <div class="controls">
             <button class="btn pri" id="pp">▶</button>
-            <button class="btn" id="prevE" title="Error anterior (A)">◀ error</button>
-            <button class="btn" id="nextE" title="Error siguiente (D)">error ▶</button>
+            <button class="btn" id="prevE" title="${t('Error anterior (A)')}">${t('◀ error')}</button>
+            <button class="btn" id="nextE" title="${t('Error siguiente (D)')}">${t('error ▶')}</button>
             <span class="clock" id="clock">0:00</span>
             <div class="seg" id="speeds">${[0.25, 0.5, 0.75, 1].map((s) => `<button class="btn${s === 1 ? ' on' : ''}" data-s="${s}">${s}x</button>`).join('')}</div>
             <div class="skinbox">
-              <button class="btn" id="skinBtn">🎨 Skin: <b id="skinName">por defecto</b></button>
+              <button class="btn" id="skinBtn">🎨 Skin: <b id="skinName">${t('por defecto')}</b></button>
               <div class="menu" id="skinMenu">
-                <div class="grp">Tus skins de osu!</div>
-                <div class="local" id="skinLocal"><button disabled>Buscando…</button></div>
-                <div class="grp">Cargar otro</div>
-                <button id="skinFolder">📁 Elegir carpeta del skin…</button>
-                <button id="skinOsk">📦 Abrir archivo .osk…</button>
-                <button id="skinDefault">✨ Aspecto por defecto</button>
-                <label><input type="checkbox" id="skinColors" checked> Usar colores de combo del skin</label>
+                <div class="grp">${t('Tus skins de osu!')}</div>
+                <div class="local" id="skinLocal"><button disabled>${t('Buscando…')}</button></div>
+                <div class="grp">${t('Cargar otro')}</div>
+                <button id="skinFolder">${t('📁 Elegir carpeta del skin…')}</button>
+                <button id="skinOsk">${t('📦 Abrir archivo .osk…')}</button>
+                <button id="skinDefault">${t('✨ Aspecto por defecto')}</button>
+                <label><input type="checkbox" id="skinColors" checked> ${t('Usar colores de combo del skin')}</label>
               </div>
               <input type="file" id="skinDirInput" webkitdirectory hidden>
               <input type="file" id="skinOskInput" accept=".osk,.zip" hidden>
             </div>
             <span style="margin-left:auto;color:var(--muted);font-weight:800">🔊</span><input class="vol" id="vol" type="range" min="0" max="1" step="0.05" value="0.35">
           </div>
-          <div class="hint">Espacio: play/pausa · ← →: 2 segundos · A / D: error anterior / siguiente · la ✕ y la línea punteada muestran dónde tocaste${D.viewer.audio ? '' : ' · este mapa no tiene música disponible'}</div>
+          <div class="hint">${t('Espacio: play/pausa · ← →: 2 segundos · A / D: error anterior / siguiente · la ✕ y la línea punteada muestran dónde tocaste')}${D.viewer.audio ? '' : t(' · este mapa no tiene música disponible')}</div>
         </div>
         <div class="errs">
-          <h3>Errores</h3>
+          <h3>${t('Errores')}</h3>
           <div class="seg" id="efilter"><button class="btn on" data-f="miss">Misses</button><button class="btn" data-f="meh">100 / 50</button><button class="btn" data-f="sb">Sliders</button></div>
           <div class="list" id="elist"></div>
         </div>
@@ -465,33 +471,33 @@
 
     <section class="grid2">
       <div class="panel">
-        <h2>Tus errores a lo largo del mapa <small>clic para verlo en el visor</small></h2>
+        <h2>${t('Tus errores a lo largo del mapa')} <small>${t('clic para verlo en el visor')}</small></h2>
         <div id="timeline" class="timeline"></div>
         <div class="legend">
           <span><i style="background:var(--ok)"></i>100</span><span><i style="background:var(--meh)"></i>50</span>
-          <span><i style="background:var(--miss)"></i>miss</span><span><i style="background:var(--break)"></i>slider roto</span>
+          <span><i style="background:var(--miss)"></i>miss</span><span><i style="background:var(--break)"></i>${t('slider roto')}</span>
           <span><i style="background:#ffffff22"></i>streams</span>
         </div>
         <div class="tiles">
-          <div class="tile"><div class="k">Unstable rate</div><div class="v">${f1(A.timing.unstableRate)}</div><div class="s">qué tan parejo tocás</div></div>
-          <div class="tile"><div class="k">Error medio</div><div class="v">${A.timing.meanError > 0 ? '+' : ''}${f1(A.timing.meanError)} ms</div><div class="s">${A.timing.meanError < 0 ? 'tocás temprano' : 'tocás tarde'}</div></div>
-          <div class="tile"><div class="k">Misses de aim</div><div class="v">${A.missKinds.aim ?? 0}/${A.simulated.misses}</div><div class="s">cursor fuera del círculo</div></div>
-          <div class="tile"><div class="k">Sliders rotos</div><div class="v">${A.simulated.sliderBreaks}</div><div class="s">tecla o cursor</div></div>
+          <div class="tile"><div class="k">Unstable rate</div><div class="v">${f1(A.timing.unstableRate)}</div><div class="s">${t('qué tan parejo tocás')}</div></div>
+          <div class="tile"><div class="k">${t('Error medio')}</div><div class="v">${A.timing.meanError > 0 ? '+' : ''}${f1(A.timing.meanError)} ms</div><div class="s">${A.timing.meanError < 0 ? t('tocás temprano') : t('tocás tarde')}</div></div>
+          <div class="tile"><div class="k">${t('Misses de aim')}</div><div class="v">${A.missKinds.aim ?? 0}/${A.simulated.misses}</div><div class="s">${t('cursor fuera del círculo')}</div></div>
+          <div class="tile"><div class="k">${t('Sliders rotos')}</div><div class="v">${A.simulated.sliderBreaks}</div><div class="s">${t('tecla o cursor')}</div></div>
         </div>
       </div>
       <div class="panel">
-        <h2>Por tipo de patrón <small>% de notas con error</small></h2>
+        <h2>${t('Por tipo de patrón')} <small>${t('% de notas con error')}</small></h2>
         ${kindBars(A.byKind)}
-        ${A.streamHalf.final.n >= 10 ? `<p class="muted" style="font-size:13px;margin-top:16px">En la segunda mitad de los streams largos: <b style="color:var(--miss)">${A.streamHalf.final.badRate}%</b> de errores, contra <b style="color:var(--great)">${A.streamHalf.inicio.badRate}%</b> en la primera.</p>` : ''}
+        ${A.streamHalf.final.n >= 10 ? `<p class="muted" style="font-size:13px;margin-top:16px">${t('En la segunda mitad de los streams largos: <b style="color:var(--miss)">{a}%</b> de errores, contra <b style="color:var(--great)">{b}%</b> en la primera.', { a: A.streamHalf.final.badRate, b: A.streamHalf.inicio.badRate })}</p>` : ''}
       </div>
     </section>
 
     <section>
-      <h2>Qué te falló <small>${A.findings.length ? `${A.findings.length} cosas para trabajar` : 'nada fuera de lo normal'}</small></h2>
-      ${A.findings.length ? `<div class="findings">${A.findings.map(findingCard).join('')}</div>` : '<div class="empty">¡Nada fuera de lo normal en este replay! 🎉</div>'}
+      <h2>${t('Qué te falló')} <small>${A.findings.length ? t('{n} cosas para trabajar', { n: A.findings.length }) : t('nada fuera de lo normal')}</small></h2>
+      ${A.findings.length ? `<div class="findings">${A.findings.map(findingCard).join('')}</div>` : `<div class="empty">${t('¡Nada fuera de lo normal en este replay! 🎉')}</div>`}
     </section>
 
-    ${recSections(D.sections, 'Mapas para practicar', 'elegidos según lo que te falló, un poco más fáciles que este')}`;
+    ${recSections(D.sections, t('Mapas para practicar'), t('elegidos según lo que te falló, un poco más fáciles que este'))}`;
 
     $('#aNew').onclick = () => { state.viewer?.destroy(); state.viewer = null; $('#a-result').innerHTML = ''; $('#a-start').hidden = false; };
     drawTimeline(A);
@@ -502,14 +508,14 @@
     const max = Math.max(...Object.values(byKind).map((g) => g.badRate), 1);
     return Object.entries(byKind).filter(([, g]) => g.n).map(([name, g]) => {
       const col = g.badRate >= max * 0.8 ? 'var(--miss)' : g.badRate >= max * 0.5 ? 'var(--meh)' : 'var(--great)';
-      return `<div class="bar"><div>${name}</div><div class="track"><div class="fill" style="width:${(g.badRate / max) * 100}%;background:${col}"></div></div><div class="n">${g.badRate}% · ${g.n}</div></div>`;
+      return `<div class="bar"><div>${t(name)}</div><div class="track"><div class="fill" style="width:${(g.badRate / max) * 100}%;background:${col}"></div></div><div class="n">${g.badRate}% · ${g.n}</div></div>`;
     }).join('');
   }
 
   const findingCard = (f) => `
     <div class="finding ${f.severity}">
-      <div class="sev">${{ alta: 'prioridad alta', media: 'prioridad media', baja: 'detalle', info: 'dato' }[f.severity]}</div>
-      <h3>${esc(f.title)}</h3><p>${esc(f.detail)}</p>${f.tip ? `<div class="tip">→ ${esc(f.tip)}</div>` : ''}
+      <div class="sev">${t({ alta: 'prioridad alta', media: 'prioridad media', baja: 'detalle', info: 'dato' }[f.severity])}</div>
+      <h3>${esc(tr(f.tr?.title ?? f.title))}</h3><p>${esc(tr(f.tr?.detail ?? f.detail))}</p>${f.tip ? `<div class="tip">→ ${esc(tr(f.tr?.tip ?? f.tip))}</div>` : ''}
     </div>`;
 
   function recSections(sections, title, sub) {
@@ -517,9 +523,9 @@
     return `<section><h2>${title} <small>${sub}</small></h2>
       ${sections.map((s) => `
         <div class="focus">
-          <div class="focus-h"><h3>${esc(s.label)}</h3><span class="target">apuntá a ★${f1(s.target.stars)} · ~${Math.round(s.target.bpm)} BPM${s.weakness.count > 1 ? ` · te pasó en ${s.weakness.count} replays` : ''}</span>
-            ${s.maps.length ? `<button class="btn" style="margin-left:auto;padding:5px 10px;font-size:13px" data-packall="${s.maps.map((x) => x.map.md5).join(',')}">+ agregar todos al pack</button>` : ''}</div>
-          ${s.maps.length ? `<div class="maps">${s.maps.map((x) => mapCard({ ...x.map, owned: x.owned }, { score: x.fit * 100 })).join('')}</div>` : '<div class="empty">Todavía no hay mapas que encajen (la base sigue descargándose).</div>'}
+          <div class="focus-h"><h3>${esc(t(s.label))}</h3><span class="target">${t('apuntá a ★{s} · ~{b} BPM', { s: f1(s.target.stars), b: Math.round(s.target.bpm) })}${s.weakness.count > 1 ? t(' · te pasó en {n} replays', { n: s.weakness.count }) : ''}</span>
+            ${s.maps.length ? `<button class="btn" style="margin-left:auto;padding:5px 10px;font-size:13px" data-packall="${s.maps.map((x) => x.map.md5).join(',')}">${t('+ agregar todos al pack')}</button>` : ''}</div>
+          ${s.maps.length ? `<div class="maps">${s.maps.map((x) => mapCard({ ...x.map, owned: x.owned }, { score: x.fit * 100 })).join('')}</div>` : `<div class="empty">${t('Todavía no hay mapas que encajen (la base sigue descargándose).')}</div>`}
         </div>`).join('')}
     </section>`;
   }
@@ -600,15 +606,15 @@
     const entries = objs.filter((o) => o.result !== undefined && (o.result !== 300 || o.sliderBreak)).map((o) => {
       let w, d, f;
       if (o.result === 0) {
-        f = 'miss'; w = `<span style="color:var(--miss)">Miss</span> · ${o.kind}`;
-        if (o.missKind === 'aim' && o.hit) d = `tocaste a tiempo pero ${Math.max(1, Math.round(Math.hypot(o.hit.x - o.x, o.hit.y - o.y) - R))} px afuera del círculo`;
-        else if (o.missKind === 'temprano') d = 'tocaste demasiado temprano';
-        else d = 'no tocaste la nota';
+        f = 'miss'; w = `<span style="color:var(--miss)">Miss</span> · ${t(o.kind)}`;
+        if (o.missKind === 'aim' && o.hit) d = t('tocaste a tiempo pero {px} px afuera del círculo', { px: Math.max(1, Math.round(Math.hypot(o.hit.x - o.x, o.hit.y - o.y) - R)) });
+        else if (o.missKind === 'temprano') d = t('tocaste demasiado temprano');
+        else d = t('no tocaste la nota');
       } else if (o.result === 100 || o.result === 50) {
-        f = 'meh'; w = `<span style="color:${o.result === 100 ? 'var(--ok)' : 'var(--meh)'}">${o.result}</span> · ${o.kind}`;
-        d = o.err == null ? (o.type === 'slider' ? 'perdiste parte del slider' : '') : `${Math.abs(o.err)} ms ${o.err > 0 ? 'tarde' : 'temprano'}`;
-      } else { f = 'sb'; w = `<span style="color:var(--break)">Slider roto</span> · ${o.kind}`; d = 'soltaste la tecla o el cursor se salió'; }
-      if (o.sliderBreak && f !== 'sb') d += ' · slider roto';
+        f = 'meh'; w = `<span style="color:${o.result === 100 ? 'var(--ok)' : 'var(--meh)'}">${o.result}</span> · ${t(o.kind)}`;
+        d = o.err == null ? (o.type === 'slider' ? t('perdiste parte del slider') : '') : t(o.err > 0 ? '{ms} ms tarde' : '{ms} ms temprano', { ms: Math.abs(o.err) });
+      } else { f = 'sb'; w = `<span style="color:var(--break)">${t('Slider roto')}</span> · ${t(o.kind)}`; d = t('soltaste la tecla o el cursor se salió'); }
+      if (o.sliderBreak && f !== 'sb') d += t(' · slider roto');
       return { o, f, w, d, sb: o.sliderBreak };
     });
     let filter = 'miss';
@@ -616,7 +622,7 @@
     const shown = () => entries.filter((e) => e.f === filter || (filter === 'sb' && e.sb));
     const render = () => {
       list.innerHTML = shown().map((e) => `<div class="err" data-i="${entries.indexOf(e)}"><div class="tm">${fmt(e.o.t).replace(/\.\d$/, '')}</div><div><div class="w">${e.w}</div><div class="d">${e.d}</div></div></div>`).join('')
-        || '<div class="d" style="color:var(--muted);padding:10px">Nada por acá 🎉</div>';
+        || `<div class="d" style="color:var(--muted);padding:10px">${t('Nada por acá 🎉')}</div>`;
     };
     if (!entries.some((e) => e.f === 'miss')) { filter = 'meh'; $$('#efilter .btn').forEach((x) => x.classList.toggle('on', x.dataset.f === 'meh')); }
     render();
@@ -671,18 +677,18 @@
     };
     const show = (skin) => {
       viewer.setSkin(skin, skinColors);
-      $('#skinName').textContent = skin ? cleanName(skin.name) : 'por defecto';
+      $('#skinName').textContent = skin ? cleanName(skin.name) : t('por defecto');
       $('#skinBtn').title = skin ? skin.name.trim() : '';
       $$('#skinLocal button').forEach((b) => b.classList.toggle('on', !!skin && b.dataset.name?.trim() === skin.name.trim()));
     };
     async function apply(promise, label) {
       menu.classList.remove('open');
-      toast(`Cargando ${label}…`);
+      toast(t('Cargando {x}…', { x: label }));
       try {
         currentSkin = await promise; show(currentSkin);
         toast(`Skin: ${cleanName(currentSkin.name)}`);
         OsuSkin.save(currentSkin).catch(() => {});
-      } catch (e) { toast(`No pude cargar el skin (${e.message})`); }
+      } catch (e) { toast(t('No pude cargar el skin ({x})', { x: e.message })); }
     }
     $('#skinColors').checked = skinColors;
     $('#skinBtn').onclick = (e) => { e.stopPropagation(); menu.classList.toggle('open'); };
@@ -697,18 +703,18 @@
     stage.addEventListener('drop', (e) => {
       e.preventDefault(); stage.classList.remove('drag');
       const f = [...e.dataTransfer.files].find((x) => /\.(osk|zip)$/i.test(x.name));
-      if (f) apply(OsuSkin.fromOsk(f), f.name); else toast('Soltá un archivo .osk');
+      if (f) apply(OsuSkin.fromOsk(f), f.name); else toast(t('Soltá un archivo .osk'));
     });
     if (state.local) {
       fetch(apiUrl('skins/')).then((r) => r.json()).then(({ skins }) => {
-        $('#skinLocal').innerHTML = skins.map((n) => `<button data-name="${esc(n)}" title="${esc(n.trim())}">${esc(cleanName(n))}</button>`).join('') || '<button disabled>No hay skins</button>';
+        $('#skinLocal').innerHTML = skins.map((n) => `<button data-name="${esc(n)}" title="${esc(n.trim())}">${esc(cleanName(n))}</button>`).join('') || `<button disabled>${t('No hay skins')}</button>`;
         $('#skinLocal').onclick = (e) => {
           const b = e.target.closest('button[data-name]');
           if (b) apply(OsuSkin.fromUrl(apiUrl(`skins/${encodeURIComponent(b.dataset.name)}/`)), cleanName(b.dataset.name));
         };
         show(currentSkin);
       }).catch(() => {});
-    } else $('#skinLocal').innerHTML = '<a class="btn" href="https://github.com/Goldpicuso/osu-coach/releases/latest" target="_blank" rel="noopener">Tus skins: en la app de escritorio ⬇</a>';
+    } else $('#skinLocal').innerHTML = `<a class="btn" href="https://github.com/Goldpicuso/osu-coach/releases/latest" target="_blank" rel="noopener">${t('Tus skins: en la app de escritorio ⬇')}</a>`;
     if (currentSkin) show(currentSkin);
     else if (!skinLoaded) {
       skinLoaded = true;
@@ -722,7 +728,7 @@
   $('#cN').innerHTML = [10, 20, 30, 50].map((n) => `<button class="btn${n === cN ? ' on' : ''}" data-n="${n}">${n}</button>`).join('');
   $('#cN').onclick = (e) => { const b = e.target.closest('[data-n]'); if (!b) return; cN = Number(b.dataset.n); $$('#cN .btn').forEach((x) => x.classList.toggle('on', x === b)); };
   $('#cRun').onclick = async () => {
-    if (!state.local) return ($('#cStatus').textContent = 'En la web, elegí los archivos .osr a mano.');
+    if (!state.local) return ($('#cStatus').textContent = t('En la web, elegí los archivos .osr a mano.'));
     const { replays } = await (await fetch(apiUrl(`replays?limit=${cN * 4}`))).json();
     runComplete(replays.map((r) => ({ name: r.name, load: async () => (await fetch(apiUrl(`replay/${r.id}`))).arrayBuffer() })));
   };
@@ -741,7 +747,7 @@
     let skipped = 0;
     const seen = new Set(); // la misma partida puede estar en Data\r y exportada en Replays
     for (let i = 0; i < items.length; i++) {
-      status.textContent = `Leyendo ${i + 1} de ${items.length}…`;
+      status.textContent = t('Leyendo {i} de {n}…', { i: i + 1, n: items.length });
       bar.style.width = `${(i / items.length) * 30}%`;
       if (i % 4 === 0) await tick();
       try {
@@ -761,7 +767,7 @@
     const todo = read.filter((r) => r.rep.player === player);
     const mine = [];
     for (let i = 0; i < todo.length && mine.length < max; i++) {
-      status.textContent = `Analizando ${mine.length + 1} de ${Math.min(max, todo.length)}…`;
+      status.textContent = t('Analizando {i} de {n}…', { i: mine.length + 1, n: Math.min(max, todo.length) });
       bar.style.width = `${30 + (mine.length / Math.min(max, todo.length)) * 70}%`;
       await tick();
       try {
@@ -772,10 +778,10 @@
       } catch { skipped++; }
     }
     bar.style.width = '100%';
-    status.textContent = `${mine.length} replays de ${player ?? '—'} analizados${skipped ? ` · ${skipped} salteados (sin mapa, sin datos o no standard)` : ''}`;
+    status.textContent = t('{n} replays de {p} analizados', { n: mine.length, p: player ?? '—' }) + (skipped ? t(' · {n} salteados (sin mapa, sin datos o no standard)', { n: skipped }) : '');
     $('#cRun').disabled = false;
     setTimeout(() => (prog.hidden = true), 600);
-    if (!mine.length) { out.innerHTML = '<div class="error">No pude analizar ningún replay.</div>'; return; }
+    if (!mine.length) { out.innerHTML = `<div class="error">${t('No pude analizar ningún replay.')}</div>`; return; }
     await renderComplete(mine, player);
   }
 
@@ -800,32 +806,32 @@
     $('#c-result').innerHTML = `
     <section class="profile">
       <div class="panel">
-        <h2>Tu perfil <small>${esc(player)} · ${A.length} replays</small></h2>
+        <h2>${t('Tu perfil')} <small>${esc(player)} · ${A.length} replays</small></h2>
         <div class="tiles" style="margin-top:0">
-          <div class="tile"><div class="k">Nivel</div><div class="v">★${f1(level.stars)}</div><div class="s">referencia para practicar</div></div>
-          <div class="tile"><div class="k">BPM típico</div><div class="v">${Math.round(level.bpm)}</div><div class="s">de lo que jugás</div></div>
-          <div class="tile"><div class="k">Precisión</div><div class="v">${(acc * 100).toFixed(1)}%</div><div class="s">promedio</div></div>
-          <div class="tile"><div class="k">UR típico</div><div class="v">${f1(ur)}</div><div class="s">mediana</div></div>
+          <div class="tile"><div class="k">${t('Nivel')}</div><div class="v">★${f1(level.stars)}</div><div class="s">${t('referencia para practicar')}</div></div>
+          <div class="tile"><div class="k">${t('BPM típico')}</div><div class="v">${Math.round(level.bpm)}</div><div class="s">${t('de lo que jugás')}</div></div>
+          <div class="tile"><div class="k">${t('Precisión')}</div><div class="v">${(acc * 100).toFixed(1)}%</div><div class="s">${t('promedio')}</div></div>
+          <div class="tile"><div class="k">${t('UR típico')}</div><div class="v">${f1(ur)}</div><div class="s">${t('mediana')}</div></div>
         </div>
-        <h2 style="margin-top:22px">Por tipo de patrón <small>% de notas con error, todos los replays juntos</small></h2>
+        <h2 style="margin-top:22px">${t('Por tipo de patrón')} <small>${t('% de notas con error, todos los replays juntos')}</small></h2>
         ${kindBars(byKind)}
       </div>
       <div class="panel">
-        <h2>Lo que más se repite <small>en cuántos replays aparece cada problema</small></h2>
+        <h2>${t('Lo que más se repite')} <small>${t('en cuántos replays aparece cada problema')}</small></h2>
         ${weak.length ? weak.map((w) => `
-          <div class="wk"><div>${esc(w.findings[0].title)}</div>
+          <div class="wk"><div>${esc(tr(w.findings[0].tr?.title ?? w.findings[0].title))}</div>
             <div class="bar" style="margin:0;grid-template-columns:1fr"><div class="track"><div class="fill" style="width:${(w.count / maxW) * 100}%;background:${w.weight >= 1 ? 'var(--miss)' : 'var(--meh)'}"></div></div></div>
-            <div class="n">${w.count} / ${A.length}</div></div>`).join('') : '<div class="empty">No aparecen problemas repetidos. ¡Bien ahí!</div>'}
+            <div class="n">${w.count} / ${A.length}</div></div>`).join('') : `<div class="empty">${t('No aparecen problemas repetidos. ¡Bien ahí!')}</div>`}
       </div>
     </section>
-    ${recSections(sections, 'Qué practicar', 'para lo que más se repite en tus partidas')}
+    ${recSections(sections, t('Qué practicar'), t('para lo que más se repite en tus partidas'))}
     <section>
-      <h2>Replays analizados <small>clic para abrirlo</small></h2>
+      <h2>${t('Replays analizados')} <small>${t('clic para abrirlo')}</small></h2>
       <div class="panel" style="padding:8px 12px">
-        <table class="rtab"><thead><tr><th>Mapa</th><th>Mods</th><th>★</th><th>Precisión</th><th>Misses</th><th>Lo principal</th></tr></thead><tbody>
+        <table class="rtab"><thead><tr><th>${t('Mapa')}</th><th>Mods</th><th>★</th><th>${t('Precisión')}</th><th>Misses</th><th>${t('Lo principal')}</th></tr></thead><tbody>
         ${list.map((r) => `<tr class="go" data-name="${esc(r.name)}"><td class="ttl">${esc(r.a.map.title)}</td><td>${esc(r.a.map.mods)}</td><td>${f2(r.a.map.stars)}</td>
           <td>${(r.a.score.accuracy * 100).toFixed(2)}%</td><td style="color:${r.a.score.misses ? 'var(--miss)' : 'var(--ok)'}">${r.a.score.misses}</td>
-          <td class="muted">${esc(r.a.findings[0]?.title ?? '—')}</td></tr>`).join('')}
+          <td class="muted">${esc(r.a.findings[0] ? tr(r.a.findings[0].tr?.title ?? r.a.findings[0].title) : '—')}</td></tr>`).join('')}
         </tbody></table>
       </div>
     </section>`;
@@ -843,8 +849,8 @@
     { key: 'cs', label: 'CS', step: 0.1, min: 0, max: 10, fmt: (v) => v.toFixed(1) },
     { key: 'od', label: 'OD', step: 0.1, min: 0, max: 11, fmt: (v) => v.toFixed(1) },
     { key: 'bpm', label: 'BPM', step: 1, min: 60, max: 320, fmt: (v) => String(Math.round(v)) },
-    { key: 'length', label: 'Duración', step: 5, min: 0, max: 600, fmt: (v) => mmss(v) },
-    { key: 'year', label: 'Año', step: 1, min: 2007, max: new Date().getFullYear(), fmt: (v) => String(Math.round(v)), get: (m) => (m.rankedDate ? Number(m.rankedDate.slice(0, 4)) : null) },
+    { key: 'length', label: t('Duración'), step: 5, min: 0, max: 600, fmt: (v) => mmss(v) },
+    { key: 'year', label: t('Año'), step: 1, min: 2007, max: new Date().getFullYear(), fmt: (v) => String(Math.round(v)), get: (m) => (m.rankedDate ? Number(m.rankedDate.slice(0, 4)) : null) },
   ];
   // Estado del mapa (por defecto: ranked + loved). "ranked" incluye approved; "pending" incluye wip.
   const STATUSES = [
@@ -861,7 +867,7 @@
   async function initSimilar() {
     if (similarState.ready) return renderSimilar();
     similarState.ready = true;
-    $('#p-result').innerHTML = `<div class="muted" style="font-weight:700;margin:4px 0 12px">Cargando la base de mapas…</div>${skeletonCards(6)}`;
+    $('#p-result').innerHTML = `<div class="muted" style="font-weight:700;margin:4px 0 12px">${t('Cargando la base de mapas…')}</div>${skeletonCards(6)}`;
     const db = await loadDb();
     similarState.pool = db.ranked.length ? db.all : db.all;
     similarState.scales = L.buildScales(similarState.pool);
@@ -875,7 +881,7 @@
       const words = q.split(/\s+/);
       const hits = similarState.pool.filter((m) => { const n = nameOf(m).toLowerCase(); return words.every((w) => n.includes(w)); })
         .sort((a, b) => (b.owned - a.owned) || ((b.playcount ?? 0) - (a.playcount ?? 0))).slice(0, 14);
-      sug.innerHTML = hits.map((m) => `<div data-md5="${m.md5}"><span>${esc(nameOf(m))}</span><small>★${f2(m.stars)}${m.owned ? ' · ✓' : ''}</small></div>`).join('') || '<div><span class="muted">Sin resultados</span></div>';
+      sug.innerHTML = hits.map((m) => `<div data-md5="${m.md5}"><span>${esc(nameOf(m))}</span><small>★${f2(m.stars)}${m.owned ? ' · ✓' : ''}</small></div>`).join('') || `<div><span class="muted">${t('Sin resultados')}</span></div>`;
       sug.hidden = false;
     };
     sug.onclick = (e) => { const d = e.target.closest('[data-md5]'); if (!d) return; addRef(db.byMd5.get(d.dataset.md5)); input.value = ''; sug.hidden = true; };
@@ -896,7 +902,7 @@
   function renderRefs() {
     $('#pRefs').innerHTML = similarState.refs.map((m, i) => `<span class="refchip"><span>${esc(m.title)} [${esc(m.version)}]</span><button data-del="${i}">✕</button></span>`).join('');
     $('#pRefs').onclick = (e) => { const b = e.target.closest('[data-del]'); if (!b) return; similarState.refs.splice(Number(b.dataset.del), 1); renderSimilar(); };
-    $('#pInput').placeholder = similarState.refs.length ? 'Agregá otro mapa…' : 'Buscá un mapa por nombre, artista o dificultad…';
+    $('#pInput').placeholder = similarState.refs.length ? t('Agregá otro mapa…') : t('Buscá un mapa por nombre, artista o dificultad…');
   }
 
   function renderFilters() {
@@ -904,9 +910,9 @@
     box.innerHTML = FILTERS.map((f) => {
       const v = similarState.filters[f.key];
       return `<div class="fbox"><div class="filter${v ? ' set' : ''}" data-f="${f.key}">${f.label} ${v ? `<b>${f.fmt(v[0])} – ${f.fmt(v[1])}</b><span class="x" data-clear="${f.key}">✕</span>` : '—'}</div></div>`;
-    }).join('') + `<div class="seg status" id="pStatus" title="Estado del mapa en osu!">${STATUSES.map((s) => `<button class="btn st-${s.key}${similarState.status.has(s.key) ? ' on' : ''}" data-st="${s.key}">${s.label}</button>`).join('')}</div>
-      <label class="check"><input type="checkbox" id="pOwned"${similarState.onlyOwned ? ' checked' : ''}> Solo los que tengo</label>
-      <button class="btn" id="pReset" title="Sacar todos los filtros">↺</button>`;
+    }).join('') + `<div class="seg status" id="pStatus" title="${t('Estado del mapa en osu!')}">${STATUSES.map((s) => `<button class="btn st-${s.key}${similarState.status.has(s.key) ? ' on' : ''}" data-st="${s.key}">${s.label}</button>`).join('')}</div>
+      <label class="check"><input type="checkbox" id="pOwned"${similarState.onlyOwned ? ' checked' : ''}> ${t('Solo los que tengo')}</label>
+      <button class="btn" id="pReset" title="${t('Sacar todos los filtros')}">↺</button>`;
     box.onclick = (e) => {
       const c = e.target.closest('[data-clear]');
       if (c) { delete similarState.filters[c.dataset.clear]; renderFilters(); renderSimilar(); return; }
@@ -970,7 +976,7 @@
     const out = $('#p-result');
     if (!similarState.ready) return;
     if (!similarState.refs.length) {
-      out.innerHTML = '<div class="empty" style="margin-top:10px">Buscá un mapa arriba (o tocá "parecidos" en cualquier tarjeta) para ver mapas con el mismo estilo.</div>';
+      out.innerHTML = `<div class="empty" style="margin-top:10px">${t('Buscá un mapa arriba (o tocá "parecidos" en cualquier tarjeta) para ver mapas con el mismo estilo.')}</div>`;
       return;
     }
     let pool = similarState.pool;
@@ -983,22 +989,22 @@
       filters: { ...filters, exclude: new Set(similarState.refs.map((r) => r.md5)) }, limit: 40, scales: similarState.scales,
     });
     out.innerHTML = res.length
-      ? `<div class="muted" style="font-weight:700;margin:4px 0 12px">${res.length} mapas · de ${pool.length} en la base</div><div class="maps">${res.map((r) => mapCard(r.map, { score: r.match, label: 'parecido' })).join('')}</div>`
-      : '<div class="empty">Ningún mapa cumple esos filtros. Probá abrir un poco los rangos.</div>';
+      ? `<div class="muted" style="font-weight:700;margin:4px 0 12px">${t('{n} mapas · de {m} en la base', { n: res.length, m: pool.length })}</div><div class="maps">${res.map((r) => mapCard(r.map, { score: r.match, label: t('parecido') })).join('')}</div>`
+      : `<div class="empty">${t('Ningún mapa cumple esos filtros. Probá abrir un poco los rangos.')}</div>`;
   }
 
   // ---------- tu perfil (top plays) ----------
   const STYLE = [
-    { key: 'jumps', label: 'saltos', focus: 'jumps' },
-    { key: 'bigJumps', label: 'saltos grandes', focus: 'big-jumps' },
-    { key: 'sharpAngles', label: 'saltos de ida y vuelta', focus: 'sharp-angles' },
-    { key: 'bursts', label: 'bursts', focus: 'bursts' },
-    { key: 'streams', label: 'streams largos', focus: 'streams' },
-    { key: 'maxStream', label: 'streams muy largos (resistencia)', focus: 'stamina' },
-    { key: 'sliders', label: 'sliders', focus: 'sliders' },
-    { key: 'svVariety', label: 'cambios de velocidad de slider (tech)', focus: 'sliders' },
-    { key: 'rhythm', label: 'ritmos variados', focus: 'rhythm-misses' },
-    { key: 'density', label: 'mapas densos', focus: null },
+    { key: 'jumps', label: t('saltos'), focus: 'jumps' },
+    { key: 'bigJumps', label: t('saltos grandes'), focus: 'big-jumps' },
+    { key: 'sharpAngles', label: t('saltos de ida y vuelta'), focus: 'sharp-angles' },
+    { key: 'bursts', label: t('bursts'), focus: 'bursts' },
+    { key: 'streams', label: t('streams largos'), focus: 'streams' },
+    { key: 'maxStream', label: t('streams muy largos (resistencia)'), focus: 'stamina' },
+    { key: 'sliders', label: t('sliders'), focus: 'sliders' },
+    { key: 'svVariety', label: t('cambios de velocidad de slider (tech)'), focus: 'sliders' },
+    { key: 'rhythm', label: t('ritmos variados'), focus: 'rhythm-misses' },
+    { key: 'density', label: t('mapas densos'), focus: null },
   ];
   const rateOf = (mods) => (mods.some((m) => m === 'DT' || m === 'NC') ? 1.5 : mods.includes('HT') ? 0.75 : 1);
   const modsOf = (s) => (s.mods ?? []).map((m) => (typeof m === 'string' ? m : m.acronym));
@@ -1009,10 +1015,10 @@
 
   async function runProfile(name) {
     const prog = $('#uProg'), bar = $('div', prog), status = $('#uStatus'), out = $('#u-result');
-    if (!state.online) { status.textContent = 'No hay conexión con el servidor. Probá de nuevo en un rato.'; return; }
+    if (!state.online) { status.textContent = t('No hay conexión con el servidor. Probá de nuevo en un rato.'); return; }
     prog.hidden = false; bar.style.width = '5%';
     out.innerHTML = `<div class="skelhero"></div>${skeletonCards(4)}`; // fantasma mientras carga
-    status.textContent = `Buscando a ${name}…`;
+    status.textContent = t('Buscando a {x}…', { x: name });
     try {
       const r = await fetch(apiUrl(`user/${encodeURIComponent(name)}`));
       const data = await r.json();
@@ -1028,7 +1034,7 @@
       await Promise.all(Array.from({ length: 4 }, async () => { while (queue.length) {
         const s = queue.shift();
         {
-          status.textContent = `Preparando mapas de tu top que no están en la base (${++doneN} de ${missing.length})…`;
+          status.textContent = t('Preparando mapas de tu top que no están en la base ({i} de {n})…', { i: ++doneN, n: missing.length });
           let info = null;
           if (state.local && !state.desktop) {
             const j = await (await fetch(apiUrl(`mapinfo/${s.beatmapId}`))).json();
@@ -1099,8 +1105,8 @@
             <span class="chip"><b>PP</b>${cnt(Math.round(user.pp))}</span>
             <span class="chip"><b>RANK</b>${cnt(user.rank, 0, '#')}</span>
             <span class="chip"><b>${esc(user.country)}</b>${cnt(user.countryRank, 0, '#')}</span>
-            <span class="chip"><b>PRECISIÓN</b>${cnt(user.acc, 2, '', '%')}</span>
-            <span class="chip"><b>PARTIDAS</b>${cnt(user.playcount)}</span>
+            <span class="chip"><b>${t('PRECISIÓN')}</b>${cnt(user.acc, 2, '', '%')}</span>
+            <span class="chip"><b>${t('PARTIDAS')}</b>${cnt(user.playcount)}</span>
           </div>
         </div>
         <div class="result"><div class="muted" style="font-weight:800">Top play</div><div class="acc">${cnt(Math.round(scores[0].pp), 0, '', 'pp')}</div><div class="combo">${esc(scores[0].title)}</div></div>
@@ -1109,47 +1115,47 @@
 
     <section class="profile">
       <div class="panel">
-        <h2>Tu top 100 en números</h2>
+        <h2>${t('Tu top 100 en números')}</h2>
         <div class="tiles" style="margin-top:0">
-          <div class="tile"><div class="k">Nivel</div><div class="v">${cnt(level.stars, 1, '★')}</div><div class="s">estrellas sin mods (top 20)</div></div>
-          <div class="tile"><div class="k">BPM real</div><div class="v">${cnt(Math.round(effBpm))}</div><div class="s">con tus mods</div></div>
-          <div class="tile"><div class="k">Full combos</div><div class="v">${cnt(fc, 0, '', '%')}</div><div class="s">${fc} de ${scores.length}</div></div>
-          <div class="tile"><div class="k">Precisión</div><div class="v">${cnt(scores.reduce((a, s) => a + s.acc, 0) / scores.length * 100, 1, '', '%')}</div><div class="s">promedio del top</div></div>
+          <div class="tile"><div class="k">${t('Nivel')}</div><div class="v">${cnt(level.stars, 1, '★')}</div><div class="s">${t('estrellas sin mods (top 20)')}</div></div>
+          <div class="tile"><div class="k">${t('BPM real')}</div><div class="v">${cnt(Math.round(effBpm))}</div><div class="s">${t('con tus mods')}</div></div>
+          <div class="tile"><div class="k">Full combos</div><div class="v">${cnt(fc, 0, '', '%')}</div><div class="s">${t('{a} de {b}', { a: fc, b: scores.length })}</div></div>
+          <div class="tile"><div class="k">${t('Precisión')}</div><div class="v">${cnt(scores.reduce((a, s) => a + s.acc, 0) / scores.length * 100, 1, '', '%')}</div><div class="s">${t('promedio del top')}</div></div>
         </div>
-        <h2 style="margin-top:22px">Mods <small>en tu top 100</small></h2>
+        <h2 style="margin-top:22px">Mods <small>${t('en tu top 100')}</small></h2>
         ${modTop.map(([k, n]) => `<div class="bar"><div>${esc(k)}</div><div class="track"><div class="fill" style="width:${n}%;background:var(--pink)"></div></div><div class="n">${n} plays</div></div>`).join('')}
-        <h2 style="margin-top:22px">Aim o velocidad <small>de qué depende la dificultad de tus mapas</small></h2>
-        <div class="bar" style="grid-template-columns:70px 1fr 70px"><div class="muted">velocidad</div>
+        <h2 style="margin-top:22px">${t('Aim o velocidad')} <small>${t('de qué depende la dificultad de tus mapas')}</small></h2>
+        <div class="bar" style="grid-template-columns:70px 1fr 70px"><div class="muted">${t('velocidad')}</div>
           <div class="track" style="position:relative;overflow:visible;background:linear-gradient(90deg,#66ccff55,#ff66aa55)">
             <div style="position:absolute;left:${Math.max(0, Math.min(100, (aimShare - 0.35) / 0.3 * 100))}%;top:-5px;width:4px;height:20px;background:#fff;border-radius:2px"></div>
             <div style="position:absolute;left:${Math.max(0, Math.min(100, (aimPool - 0.35) / 0.3 * 100))}%;top:-3px;width:2px;height:16px;background:var(--dim)"></div>
           </div><div class="muted" style="text-align:right">aim</div></div>
-        <p class="muted" style="font-size:13px;margin:6px 0 0">${aimShare > aimPool + 0.02 ? 'Tu top es más de <b style="color:var(--pink)">aim</b> que el mapa promedio.' : aimShare < aimPool - 0.02 ? 'Tu top es más de <b style="color:var(--great)">velocidad</b> que el mapa promedio.' : 'Tu top está equilibrado entre aim y velocidad.'} (la línea gris es el promedio)</p>
+        <p class="muted" style="font-size:13px;margin:6px 0 0">${t(aimShare > aimPool + 0.02 ? 'Tu top es más de <b style="color:var(--pink)">aim</b> que el mapa promedio.' : aimShare < aimPool - 0.02 ? 'Tu top es más de <b style="color:var(--great)">velocidad</b> que el mapa promedio.' : 'Tu top está equilibrado entre aim y velocidad.')} ${t('(la línea gris es el promedio)')}</p>
       </div>
       <div class="panel">
-        <h2>Tu estilo <small>comparado con un mapa ranked promedio</small></h2>
-        <div class="muted" style="font-weight:800;margin-bottom:6px">Tu top tiene mucho de…</div>
-        ${strong.length ? strong.slice(0, 5).map((t) => `<div class="wk"><div>${t.label}</div><div class="bar" style="margin:0;grid-template-columns:1fr"><div class="track"><div class="fill" style="width:${Math.min(100, t.z * 50)}%;background:var(--ok)"></div></div></div><div class="n">+${f1(t.z)}</div></div>`).join('') : '<div class="muted">Nada en particular: tu top es variado.</div>'}
-        <div class="muted" style="font-weight:800;margin:18px 0 6px">Casi no tenés…</div>
-        ${gaps.length ? gaps.slice(0, 5).map((t) => `<div class="wk"><div>${t.label}</div><div class="bar" style="margin:0;grid-template-columns:1fr"><div class="track"><div class="fill" style="width:${Math.min(100, -t.z * 50)}%;background:var(--miss)"></div></div></div><div class="n">${f1(t.z)}</div></div>`).join('') : '<div class="muted">No hay huecos claros. ¡Top completo!</div>'}
-        <p class="muted" style="font-size:13px;margin-top:14px">Lo que casi no aparece en tu top suele ser lo que más te cuesta: abajo tenés mapas para practicarlo.</p>
+        <h2>${t('Tu estilo')} <small>${t('comparado con un mapa ranked promedio')}</small></h2>
+        <div class="muted" style="font-weight:800;margin-bottom:6px">${t('Tu top tiene mucho de…')}</div>
+        ${strong.length ? strong.slice(0, 5).map((g) => `<div class="wk"><div>${g.label}</div><div class="bar" style="margin:0;grid-template-columns:1fr"><div class="track"><div class="fill" style="width:${Math.min(100, g.z * 50)}%;background:var(--ok)"></div></div></div><div class="n">+${f1(g.z)}</div></div>`).join('') : `<div class="muted">${t('Nada en particular: tu top es variado.')}</div>`}
+        <div class="muted" style="font-weight:800;margin:18px 0 6px">${t('Casi no tenés…')}</div>
+        ${gaps.length ? gaps.slice(0, 5).map((g) => `<div class="wk"><div>${g.label}</div><div class="bar" style="margin:0;grid-template-columns:1fr"><div class="track"><div class="fill" style="width:${Math.min(100, -g.z * 50)}%;background:var(--miss)"></div></div></div><div class="n">${f1(g.z)}</div></div>`).join('') : `<div class="muted">${t('No hay huecos claros. ¡Top completo!')}</div>`}
+        <p class="muted" style="font-size:13px;margin-top:14px">${t('Lo que casi no aparece en tu top suele ser lo que más te cuesta: abajo tenés mapas para practicarlo.')}</p>
       </div>
     </section>
 
     <section>
-      <h2>Para sumar pp <small>parecidos a tus mejores jugadas${dtShare > 0.5 ? ' · tu top es mayormente con DT: el pp que se muestra es con DT' : ''}</small></h2>
-      ${farm.length ? `<div class="maps">${farm.map((r) => mapCard({ ...r.map, owned: db.owned.has(r.map.md5) }, { score: r.match, label: 'parecido', ppKey })).join('')}</div>` : '<div class="empty">Todavía no hay suficientes mapas en la base.</div>'}
+      <h2>${t('Para sumar pp')} <small>${t('parecidos a tus mejores jugadas')}${dtShare > 0.5 ? t(' · tu top es mayormente con DT: el pp que se muestra es con DT') : ''}</small></h2>
+      ${farm.length ? `<div class="maps">${farm.map((r) => mapCard({ ...r.map, owned: db.owned.has(r.map.md5) }, { score: r.match, label: t('parecido'), ppKey })).join('')}</div>` : `<div class="empty">${t('Todavía no hay suficientes mapas en la base.')}</div>`}
     </section>
-    ${recSections(sections, 'Para cubrir lo que te falta', 'lo que casi no aparece en tu top, un poco por encima de tu nivel')}
+    ${recSections(sections, t('Para cubrir lo que te falta'), t('lo que casi no aparece en tu top, un poco por encima de tu nivel'))}
 
     <section>
-      <h2>Tus top plays</h2>
+      <h2>${t('Tus top plays')}</h2>
       <div class="panel" style="padding:8px 12px">
-        <table class="rtab"><thead><tr><th>#</th><th>Mapa</th><th>Mods</th><th>★</th><th>Precisión</th><th>Misses</th><th>pp</th><th></th></tr></thead><tbody>
+        <table class="rtab"><thead><tr><th>#</th><th>${t('Mapa')}</th><th>Mods</th><th>★</th><th>${t('Precisión')}</th><th>Misses</th><th>pp</th><th></th></tr></thead><tbody>
         ${scores.map((s, i) => `<tr><td class="muted">${i + 1}</td><td class="ttl">${esc(s.artist)} - ${esc(s.title)} <span class="muted">[${esc(s.version)}]</span></td>
           <td>${esc(modsOf(s).join('') || 'NM')}</td><td>${f2(s.stars)}</td><td>${(s.acc * 100).toFixed(2)}%</td>
           <td style="color:${s.misses ? 'var(--miss)' : 'var(--ok)'}">${s.misses}</td><td style="color:var(--pink);font-weight:900">${Math.round(s.pp)}</td>
-          <td><button class="btn" data-similar="${s.map.md5}" style="padding:4px 8px;font-size:12px">parecidos</button></td></tr>`).join('')}
+          <td><button class="btn" data-similar="${s.map.md5}" style="padding:4px 8px;font-size:12px">${t('parecidos')}</button></td></tr>`).join('')}
         </tbody></table>
       </div>
     </section>`;
@@ -1173,26 +1179,26 @@
       } catch { me = null; }
       history.replaceState(null, '', '#/perfil');
     } else if (location.hash.startsWith('#login-error')) {
-      loginMsg = 'No se pudo iniciar sesión con osu!. Probá de nuevo.';
+      loginMsg = t('No se pudo iniciar sesión con osu!. Probá de nuevo.');
       history.replaceState(null, '', '#/perfil');
     }
   }
   // En la app de escritorio el inicio de sesión se hace en tu navegador (ahí ya estás conectado a osu!).
   const loginLink = (cls) => state.desktop
-    ? `<a class="${cls}" href="#" data-applogin>Iniciar sesión con osu!</a>`
-    : `<a class="${cls}" href="${apiUrl('login')}?return=${encodeURIComponent(location.origin + location.pathname)}">Iniciar sesión con osu!</a>`;
+    ? `<a class="${cls}" href="#" data-applogin>${t('Iniciar sesión con osu!')}</a>`
+    : `<a class="${cls}" href="${apiUrl('login')}?return=${encodeURIComponent(location.origin + location.pathname)}">${t('Iniciar sesión con osu!')}</a>`;
   document.addEventListener('click', async (e) => {
     if (!e.target.closest('[data-applogin]')) return;
     e.preventDefault();
-    const r = await fetch(apiUrl('applogin')).then((x) => x.json()).catch(() => ({ error: 'sin conexión' }));
-    notify(r.ok ? 'Seguí en tu navegador: cuando aceptes, volvés solo acá.' : `No pude abrir el navegador (${r.error}).`, 6000);
+    const r = await fetch(apiUrl('applogin')).then((x) => x.json()).catch(() => ({ error: t('sin conexión') }));
+    notify(r.ok ? t('Seguí en tu navegador: cuando aceptes, volvés solo acá.') : t('No pude abrir el navegador ({x}).', { x: r.error }), 6000);
   });
   function renderUser() {
     const box = $('#navUser');
     if (!state.desktop && (state.local || !API)) { box.hidden = true; return; } // en serve.js no hace falta
     box.hidden = false;
     box.innerHTML = me
-      ? `<a class="me" href="#/perfil" title="Tu perfil"><img src="${esc(me.avatar || '')}" alt="">${esc(me.username)}</a><button class="out" id="logout" title="Cerrar sesión">✕</button>`
+      ? `<a class="me" href="#/perfil" title="${t('Tu perfil')}"><img src="${esc(me.avatar || '')}" alt="">${esc(me.username)}</a><button class="out" id="logout" title="${t('Cerrar sesión')}">✕</button>`
       : loginLink('btn pri login');
     const out = $('#logout');
     if (out) out.onclick = () => { me = null; localStorage.removeItem(LOGIN_KEY); renderUser(); };
@@ -1200,11 +1206,11 @@
     $('#uLogin').innerHTML = me ? '' : `
       <div class="logincard">
         <img src="logo.svg" alt="">
-        <div><b>Iniciá sesión con tu cuenta de osu!</b>
-          <span>Vemos tu perfil y tus top plays al toque, sin escribir nada. Solo leemos tu nombre público: nunca tu contraseña.</span></div>
+        <div><b>${t('Iniciá sesión con tu cuenta de osu!')}</b>
+          <span>${t('Vemos tu perfil y tus top plays al toque, sin escribir nada. Solo leemos tu nombre público: nunca tu contraseña.')}</span></div>
         ${loginLink('btn pri')}
       </div>
-      <div class="or">o escribí un nombre de usuario</div>`;
+      <div class="or">${t('o escribí un nombre de usuario')}</div>`;
   }
 
   // ---------- carpeta de osu! (app de escritorio) ----------
@@ -1213,13 +1219,13 @@
     let foot = $('#osuDir');
     if (!foot) { foot = document.createElement('div'); foot.id = 'osuDir'; $('footer').appendChild(foot); }
     foot.innerHTML = state.osuDir
-      ? `Carpeta de osu!: ${esc(state.osuDir)} · <a href="#" data-pickosu>cambiar</a>`
-      : '<a href="#" data-pickosu>Elegir la carpeta de osu!</a>';
+      ? `${t('Carpeta de osu!: {x}', { x: esc(state.osuDir) })} · <a href="#" data-pickosu>${t('cambiar')}</a>`
+      : `<a href="#" data-pickosu>${t('Elegir la carpeta de osu!')}</a>`;
     $('#osuBar')?.remove();
     if (!state.osuDir) {
       $('main').insertAdjacentHTML('afterbegin', `<div id="osuBar" class="osubar">
-        <span>No encontré tu carpeta de osu!. Elegila para ver tus replays, skins y mapas.</span>
-        <button class="btn pri" data-pickosu>Elegir carpeta</button></div>`);
+        <span>${t('No encontré tu carpeta de osu!. Elegila para ver tus replays, skins y mapas.')}</span>
+        <button class="btn pri" data-pickosu>${t('Elegir carpeta')}</button></div>`);
     }
   }
   document.addEventListener('click', async (e) => {
@@ -1252,11 +1258,11 @@
     const info = rep.score.info;
     $('#playCard')?.remove();
     document.body.insertAdjacentHTML('beforeend', `<div id="playCard" class="playcard">
-      <button class="x" title="Cerrar">✕</button>
-      <small>Terminaste un mapa</small>
+      <button class="x" title="${t('Cerrar')}">✕</button>
+      <small>${t('Terminaste un mapa')}</small>
       <b>${esc(r.name)}</b>
       <span>${f2((info.accuracy ?? 0) * 100)}% · ${info.countMiss ?? 0}✕ · ${info.maxCombo ?? 0}x</span>
-      <button class="btn pri go">Ver qué fallé</button></div>`);
+      <button class="btn pri go">${t('Ver qué fallé')}</button></div>`);
     const card = $('#playCard');
     $('.x', card).onclick = () => card.remove();
     $('.go', card).onclick = () => { card.remove(); location.hash = '#/analizar'; openReplay(bytes, r.name); };
@@ -1268,12 +1274,12 @@
     const u = await fetch(apiUrl('update')).then((r) => r.json()).catch(() => ({}));
     if (!u.available) return;
     $('main').insertAdjacentHTML('afterbegin', `<div id="updBar" class="osubar">
-      <span>Hay una versión nueva de osu!coach (${esc(u.version)}). Se instala en segundos y la app se vuelve a abrir.</span>
-      <button class="btn pri" id="updGo">Actualizar</button></div>`);
+      <span>${t('Hay una versión nueva de osu!coach ({x}). Se instala en segundos y la app se vuelve a abrir.', { x: esc(u.version) })}</span>
+      <button class="btn pri" id="updGo">${t('Actualizar')}</button></div>`);
     $('#updGo').onclick = async (e) => {
-      e.target.disabled = true; e.target.textContent = 'Actualizando…';
-      const r = await fetch(apiUrl('update-install')).then((x) => x.json()).catch(() => ({ error: 'No se pudo actualizar.' }));
-      notify(r.error || 'Listo', 6000); e.target.disabled = false; e.target.textContent = 'Actualizar';
+      e.target.disabled = true; e.target.textContent = t('Actualizando…');
+      const r = await fetch(apiUrl('update-install')).then((x) => x.json()).catch(() => ({ error: t('No se pudo actualizar.') }));
+      notify(r.error || t('Listo'), 6000); e.target.disabled = false; e.target.textContent = t('Actualizar');
     };
   }
 

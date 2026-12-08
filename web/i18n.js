@@ -1,0 +1,393 @@
+// osu!coach — idiomas (español / inglés). Sirve para la web y para la app de escritorio.
+// El texto en español es la clave; EN tiene su traducción. Para agregar un texto: escribilo en español
+// con t('...') en app.js (o data-t en index.html) y sumá acá su versión en inglés.
+// Los {nombres} se reemplazan por valores: lo que venga de afuera tiene que pasar antes por esc().
+(function () {
+  const EN = {
+    // ---------- index.html ----------
+    'creado por GoldPicuso': 'made by GoldPicuso',
+    'por GoldPicuso': 'by GoldPicuso',
+    'creado por': 'made by',
+    'Tu perfil': 'Your profile',
+    'Analizar replay': 'Analyze replay',
+    'Análisis completo': 'Full analysis',
+    'Mapas parecidos': 'Similar maps',
+    'Descargas': 'Downloads',
+    '⬆ Abrir replay (.osr)': '⬆ Open replay (.osr)',
+    'Menú': 'Menu',
+    'Tu perfil <small>un análisis rápido de tus mejores jugadas</small>': 'Your profile <small>a quick look at your best plays</small>',
+    'Tu nombre de usuario de osu! (o el de cualquier jugador)': 'Your osu! username (or any player’s)',
+    'Analizar top plays': 'Analyze top plays',
+    'Soltá un replay <span>.osr</span> acá': 'Drop a <span>.osr</span> replay here',
+    'o hacé clic para elegirlo · funciona con replays de stable y de lazer': 'or click to pick one · works with stable and lazer replays',
+    'Tus últimos replays <small>de tu carpeta de osu!</small>': 'Your latest replays <small>from your osu! folder</small>',
+    'Análisis completo <small>tus debilidades a lo largo de muchas partidas</small>': 'Full analysis <small>your weak spots across many plays</small>',
+    'Últimos': 'Last',
+    'Analizar mis replays': 'Analyze my replays',
+    'o': 'or',
+    'Elegir archivos .osr…': 'Choose .osr files…',
+    'Tu pack de mapas <small>juntá mapas con "+ pack" desde cualquier lista y bajalos juntos</small>': 'Your map pack <small>collect maps with "+ pack" from any list and download them together</small>',
+    'App de escritorio <small>para Windows</small>': 'Desktop app <small>for Windows</small>',
+    'osu!coach para Windows': 'osu!coach for Windows',
+    'Lee tu carpeta de osu! sola: tus replays, tus skins y tus mapas, sin subir archivos.': 'Reads your osu! folder on its own: your replays, skins and maps, no uploading files.',
+    'Cuando terminás un mapa en osu!, te avisa y te muestra qué fallaste en el visor.': 'When you finish a map in osu!, it lets you know and shows what you missed in the viewer.',
+    'Los mapas que bajás se importan solos en osu!.': 'Maps you download are imported into osu! automatically.',
+    'Marca los mapas que ya tenés y se actualiza sola cuando hay versión nueva.': 'Marks the maps you already have and updates itself when there’s a new version.',
+    'Gratis, sin anuncios.': 'Free, no ads.',
+    '⬇ Descargar para Windows': '⬇ Download for Windows',
+    'Bajá el archivo <b>…x64-setup.exe</b> y abrilo. Si Windows dice "Windows protegió tu PC", tocá <b>Más información → Ejecutar de todas formas</b> (pasa con las apps gratis sin certificado pago).':
+      'Download the <b>…x64-setup.exe</b> file and open it. If Windows says "Windows protected your PC", click <b>More info → Run anyway</b> (this happens with free apps that don’t have a paid certificate).',
+    'Mapas parecidos <small>elegí uno o varios mapas y filtrá</small>': 'Similar maps <small>pick one or more maps and filter</small>',
+    '⬇ App para Windows': '⬇ Windows app',
+    'Unite al Discord': 'Join the Discord',
+    'proyecto de la comunidad, no afiliado a osu! ni a ppy · los mapas, portadas y previews son de osu! · los análisis se hacen en tu navegador':
+      'community project, not affiliated with osu! or ppy · maps, covers and previews belong to osu! · analysis runs in your browser',
+    'Arrastrar': 'Drag',
+    'Volumen de las canciones': 'Song volume',
+    'Volumen': 'Volume',
+
+    // ---------- avisos y descargas ----------
+    'Bajando el mapa…': 'Downloading the map…',
+    'No hay conexión.': 'No connection.',
+    '✓ Listo: osu! lo está importando': '✓ Done: osu! is importing it',
+    'No se pudo bajar el mapa.': 'Couldn’t download the map.',
+    'No encontré el mapa': 'Map not found',
+
+    // ---------- abrir replays ----------
+    'Analizando {x}…': 'Analyzing {x}…',
+    'Por ahora solo se pueden analizar replays de osu!standard.': 'For now only osu!standard replays can be analyzed.',
+    'Este replay no tiene datos del cursor (pasa con scores bajados sin replay).': 'This replay has no cursor data (happens with scores downloaded without a replay).',
+    'no hay conexión con el servidor': 'no connection to the server',
+    'No pude analizar este replay: {x}': 'Couldn’t analyze this replay: {x}',
+    '← Abrir otro': '← Open another',
+
+    // ---------- pack ----------
+    '✓ en el pack': '✓ in pack',
+    '+ pack': '+ pack',
+    '✓ agregados al pack': '✓ added to pack',
+    'Tu pack está vacío. Tocá "+ pack" en cualquier mapa recomendado (o "agregar todos" en una sección).':
+      'Your pack is empty. Click "+ pack" on any recommended map (or "add all" in a section).',
+    'Los mapas se bajan de <b>osu.direct</b> (un espejo de osu!): no hace falta iniciar sesión. Si el navegador pregunta si permitís varias descargas, decile que sí.':
+      'Maps are downloaded from <b>osu.direct</b> (an osu! mirror): no login needed. If your browser asks whether to allow multiple downloads, say yes.',
+    '⬇ Descargar todos ({n})': '⬇ Download all ({n})',
+    'Copiar links': 'Copy links',
+    'Vaciar pack': 'Empty pack',
+    '¿Vaciar el pack?': 'Empty the pack?',
+    'Links copiados ✓': 'Links copied ✓',
+    'Bajando {i} de {n}…': 'Downloading {i} of {n}…',
+    'Listo. Si alguno no bajó, tocá su ⬇ .osz.': 'Done. If any didn’t download, click its ⬇ .osz.',
+
+    // ---------- tarjetas de mapa ----------
+    'Loved el {d}: no da pp': 'Loved on {d}: gives no pp',
+    'Loved: no da pp': 'Loved: gives no pp',
+    'Qualified el {d}: se rankea en unos días si nadie lo objeta': 'Qualified on {d}: gets ranked in a few days if nobody objects',
+    'Qualified: se rankea en unos días si nadie lo objeta': 'Qualified: gets ranked in a few days if nobody objects',
+    'Pending: todavía no está rankeado y puede cambiar': 'Pending: not ranked yet and may change',
+    'Rankeado el {d}': 'Ranked on {d}',
+    '✦ NUEVO': '✦ NEW',
+    'encaja': 'fit',
+    'Escuchar': 'Listen',
+    '✓ LO TENÉS': '✓ OWNED',
+    'mapeado por <b>{x}</b>': 'mapped by <b>{x}</b>',
+    'mapeado por {x}': 'mapped by {x}',
+    'pp aproximado · sin mods: SS {a}pp / 98% {b}pp · con DT: SS {c}pp / 98% {d}pp': 'approximate pp · no mods: SS {a}pp / 98% {b}pp · with DT: SS {c}pp / 98% {d}pp',
+    'abrir en osu!': 'open on osu!',
+    'Requiere osu!supporter': 'Requires osu!supporter',
+    'Descarga desde osu.direct (sin iniciar sesión)': 'Download from osu.direct (no login)',
+    'parecidos': 'similar',
+    'parecido': 'similar',
+
+    // ---------- análisis de un replay ----------
+    '← Analizar otro replay': '← Analyze another replay',
+    'NOTAS': 'NOTES',
+    'pp aproximado (puede diferir un poco del oficial)': 'approximate pp (may differ a bit from the official one)',
+    ' · con FC: {x}pp': ' · with FC: {x}pp',
+    ' · (si lo pasabas)': ' · (if you had passed)',
+    'Tu replay': 'Your replay',
+    'mirá cada error en cámara lenta': 'watch every mistake in slow motion',
+    'Error anterior (A)': 'Previous mistake (A)',
+    'Error siguiente (D)': 'Next mistake (D)',
+    '◀ error': '◀ mistake',
+    'error ▶': 'mistake ▶',
+    'por defecto': 'default',
+    'Tus skins de osu!': 'Your osu! skins',
+    'Buscando…': 'Searching…',
+    'Cargar otro': 'Load another',
+    '📁 Elegir carpeta del skin…': '📁 Choose skin folder…',
+    '📦 Abrir archivo .osk…': '📦 Open .osk file…',
+    '✨ Aspecto por defecto': '✨ Default look',
+    'Usar colores de combo del skin': 'Use the skin’s combo colors',
+    'Espacio: play/pausa · ← →: 2 segundos · A / D: error anterior / siguiente · la ✕ y la línea punteada muestran dónde tocaste':
+      'Space: play/pause · ← →: 2 seconds · A / D: previous / next mistake · the ✕ and the dotted line show where you clicked',
+    ' · este mapa no tiene música disponible': ' · no music available for this map',
+    'Errores': 'Mistakes',
+    'Tus errores a lo largo del mapa': 'Your mistakes across the map',
+    'clic para verlo en el visor': 'click to see it in the viewer',
+    'slider roto': 'slider break',
+    'qué tan parejo tocás': 'how consistent your timing is',
+    'Error medio': 'Average error',
+    'tocás temprano': 'you hit early',
+    'tocás tarde': 'you hit late',
+    'Misses de aim': 'Aim misses',
+    'cursor fuera del círculo': 'cursor outside the circle',
+    'Sliders rotos': 'Slider breaks',
+    'tecla o cursor': 'key or cursor',
+    'Por tipo de patrón': 'By pattern type',
+    '% de notas con error': '% of notes with a mistake',
+    'En la segunda mitad de los streams largos: <b style="color:var(--miss)">{a}%</b> de errores, contra <b style="color:var(--great)">{b}%</b> en la primera.':
+      'In the second half of long streams: <b style="color:var(--miss)">{a}%</b> mistakes, vs <b style="color:var(--great)">{b}%</b> in the first.',
+    'Qué te falló': 'What went wrong',
+    '{n} cosas para trabajar': '{n} things to work on',
+    'nada fuera de lo normal': 'nothing out of the ordinary',
+    '¡Nada fuera de lo normal en este replay! 🎉': 'Nothing out of the ordinary in this replay! 🎉',
+    'Mapas para practicar': 'Maps to practice',
+    'elegidos según lo que te falló, un poco más fáciles que este': 'picked from what went wrong, a bit easier than this one',
+    'apuntá a ★{s} · ~{b} BPM': 'aim for ★{s} · ~{b} BPM',
+    ' · te pasó en {n} replays': ' · happened in {n} replays',
+    '+ agregar todos al pack': '+ add all to pack',
+    'Todavía no hay mapas que encajen (la base sigue descargándose).': 'No matching maps yet (the map database is still downloading).',
+    'prioridad alta': 'high priority',
+    'prioridad media': 'medium priority',
+    'detalle': 'detail',
+    'dato': 'note',
+    // lista de errores del visor
+    'tocaste a tiempo pero {px} px afuera del círculo': 'on time but {px} px outside the circle',
+    'tocaste demasiado temprano': 'you hit too early',
+    'no tocaste la nota': 'you didn’t hit the note',
+    'perdiste parte del slider': 'you lost part of the slider',
+    '{ms} ms tarde': '{ms} ms late',
+    '{ms} ms temprano': '{ms} ms early',
+    'Slider roto': 'Slider break',
+    'soltaste la tecla o el cursor se salió': 'you released the key or the cursor slipped off',
+    ' · slider roto': ' · slider break',
+    'Nada por acá 🎉': 'Nothing here 🎉',
+    // skins
+    'Cargando {x}…': 'Loading {x}…',
+    'No pude cargar el skin ({x})': 'Couldn’t load the skin ({x})',
+    'Soltá un archivo .osk': 'Drop an .osk file',
+    'No hay skins': 'No skins',
+    'Tus skins: en la app de escritorio ⬇': 'Your skins: in the desktop app ⬇',
+
+    // ---------- conclusiones del análisis (src/analyze.js) ----------
+    // tipos de patrón y ángulos (aparecen sueltos y dentro de otras frases)
+    'salto grande': 'big jumps',
+    'salto': 'jumps',
+    'burst': 'bursts',
+    'stream largo': 'long streams',
+    'otro': 'other',
+    'cerrado': 'sharp',
+    'medio': 'medium',
+    'abierto': 'wide',
+    'cerrado (<70°, ida y vuelta)': 'sharp (<70°, back-and-forth)',
+    'medio (70°-130°)': 'medium (70°-130°)',
+    'abierto (>130°, casi en línea)': 'wide (>130°, almost straight)',
+    'Problemas en {kind}': 'Trouble with {kind}',
+    '{rate}% de errores (100/50/miss) en {kind} contra {base}% en todo el mapa ({miss} misses en {n} notas).':
+      '{rate}% mistakes (100/50/miss) on {kind} vs {base}% across the whole map ({miss} misses in {n} notes).',
+    'Practicá mapas con saltos anchos a un BPM más bajo que este y subí de a poco.': 'Practice maps with wide jumps at a lower BPM than this one and work your way up.',
+    'Te cuestan los saltos: practicá mapas de aim con saltos medianos y constantes.': 'Jumps are hard for you: practice aim maps with medium, steady jumps.',
+    'Los bursts cortos te fallan: suele ser coordinación entre las dos teclas al empezar y terminar.': 'Short bursts trip you up: it’s usually coordinating both keys when starting and stopping.',
+    'Te cuestan los streams largos: practicá streams a un BPM más bajo hasta que salgan limpios.': 'Long streams are hard for you: practice streams at a lower BPM until they come out clean.',
+    'Saltos con ángulo {a}': 'Jumps with {a} angles',
+    'En saltos con ángulo {a} tenés {rate}% de errores, contra {rate2}% en ángulo {a2}.': 'On jumps with a {a} angle you have {rate}% mistakes, vs {rate2}% with a {a2} angle.',
+    'Te cuesta frenar y volver: practicá mapas con saltos de ida y vuelta (back-and-forth).': 'Stopping and coming back is hard for you: practice maps with back-and-forth jumps.',
+    'Te cuestan los cambios de dirección: practicá mapas con saltos en ángulos variados.': 'Direction changes are hard for you: practice maps with jumps at varied angles.',
+    'Te pasás en los saltos (overaim)': 'You overshoot jumps (overaim)',
+    'No llegás en los saltos (underaim)': 'You fall short on jumps (underaim)',
+    'En promedio golpeás {p}% de un radio más allá del centro, en la dirección del salto.': 'On average you hit {p}% of a radius past the center, in the direction of the jump.',
+    'En promedio golpeás {p}% de un radio antes del centro, en la dirección del salto.': 'On average you hit {p}% of a radius short of the center, in the direction of the jump.',
+    'Probá bajar un poco la sensibilidad o concentrate en frenar el cursor en el círculo.': 'Try lowering your sensitivity a bit or focus on stopping the cursor on the circle.',
+    'Probá subir un poco la sensibilidad o mover el cursor con más decisión.': 'Try raising your sensitivity a bit or moving the cursor more decisively.',
+    'Te cansás en los streams': 'You get tired in streams',
+    'En la segunda mitad de los streams largos tenés {a}% de errores, contra {b}% en la primera mitad.': 'In the second half of long streams you have {a}% mistakes, vs {b}% in the first half.',
+    'Es resistencia: practicá mapas con streams largos a un BPM 10-20 menor y subí de a poco.': 'It’s stamina: practice maps with long streams 10-20 BPM lower and work your way up.',
+    'Tocás tarde': 'You hit late',
+    'Tocás temprano': 'You hit early',
+    'En promedio tocás {ms} ms tarde.': 'On average you hit {ms} ms late.',
+    'En promedio tocás {ms} ms temprano.': 'On average you hit {ms} ms early.',
+    'Si siempre te pasa, ajustá el offset local del mapa (Alt + o +/-) o el offset global en Opciones.': 'If it always happens, adjust the map’s local offset (Alt + or +/-) or the global offset in Options.',
+    'Llegás tarde en los streams': 'You’re late in streams',
+    'En los streams largos tocás {a} ms tarde (en el resto: {b} ms). Te cuesta mantener la velocidad.': 'In long streams you hit {a} ms late (elsewhere: {b} ms). Keeping up the speed is hard for you.',
+    'Practicá streams a menor BPM con metrónomo mental: buscá tocar parejo, no rápido.': 'Practice streams at a lower BPM with a mental metronome: aim for even, not fast.',
+    'Rompés sliders': 'You break sliders',
+    'Se detectaron {n} sliders rotos (soltás la tecla antes o el cursor se sale del slider).': '{n} slider breaks found (you release the key early or the cursor slips off the slider).',
+    'Mantené apretada la tecla hasta el final del slider y seguí la bolita: practicá mapas con muchos sliders rápidos.': 'Hold the key until the end of the slider and follow the ball: practice maps with lots of fast sliders.',
+    'La mayoría de tus misses son de aim': 'Most of your misses are aim misses',
+    '{a} de {n} misses fueron tocando a tiempo pero con el cursor fuera del círculo.': '{a} of {n} misses were on time but with the cursor outside the circle.',
+    'Muchos misses sin tocar': 'Lots of misses without clicking',
+    '{a} de {n} misses fueron notas que no tocaste: suele pasar al perder el ritmo o desincronizar las teclas.': '{a} of {n} misses were notes you didn’t click: it usually happens when you lose the rhythm or your keys get out of sync.',
+    'Empeorás al final del mapa': 'You get worse at the end of the map',
+    'En el último cuarto tenés {rate}% de errores, bastante más que en el resto.': 'In the last quarter you have {rate}% mistakes, quite a bit more than in the rest.',
+    'Puede ser cansancio o nervios: jugar mapas más largos ayuda con las dos cosas.': 'It may be fatigue or nerves: playing longer maps helps with both.',
+    // qué practicar (src/recommend.js)
+    'Streams largos': 'Long streams',
+    'Resistencia en streams': 'Stream stamina',
+    'Velocidad en streams': 'Stream speed',
+    'Bursts': 'Bursts',
+    'Saltos': 'Jumps',
+    'Saltos grandes': 'Big jumps',
+    'Saltos de ida y vuelta': 'Back-and-forth jumps',
+    'Saltos en línea': 'Straight-line jumps',
+    'Cambios de dirección': 'Direction changes',
+    'Control del cursor (overaim)': 'Cursor control (overaim)',
+    'Llegar a los saltos (underaim)': 'Reaching jumps (underaim)',
+    'Sliders': 'Sliders',
+    'Precisión de aim': 'Aim accuracy',
+    'Lectura de ritmo': 'Rhythm reading',
+    'Aguante en mapas largos': 'Endurance on long maps',
+
+    // ---------- análisis completo ----------
+    'En la web, elegí los archivos .osr a mano.': 'On the website, choose the .osr files yourself.',
+    'Leyendo {i} de {n}…': 'Reading {i} of {n}…',
+    'Analizando {i} de {n}…': 'Analyzing {i} of {n}…',
+    '{n} replays de {p} analizados': '{n} replays by {p} analyzed',
+    ' · {n} salteados (sin mapa, sin datos o no standard)': ' · {n} skipped (no map, no data or not standard)',
+    'No pude analizar ningún replay.': 'Couldn’t analyze any replay.',
+    'Nivel': 'Level',
+    'referencia para practicar': 'reference for practice',
+    'BPM típico': 'Typical BPM',
+    'de lo que jugás': 'of what you play',
+    'Precisión': 'Accuracy',
+    'promedio': 'average',
+    'UR típico': 'Typical UR',
+    'mediana': 'median',
+    '% de notas con error, todos los replays juntos': '% of notes with a mistake, all replays together',
+    'Lo que más se repite': 'What repeats the most',
+    'en cuántos replays aparece cada problema': 'how many replays each problem shows up in',
+    'No aparecen problemas repetidos. ¡Bien ahí!': 'No repeated problems. Nice!',
+    'Qué practicar': 'What to practice',
+    'para lo que más se repite en tus partidas': 'for what repeats the most in your plays',
+    'Replays analizados': 'Analyzed replays',
+    'clic para abrirlo': 'click to open it',
+    'Mapa': 'Map',
+    'Lo principal': 'Main issue',
+
+    // ---------- mapas parecidos ----------
+    'Duración': 'Length',
+    'Año': 'Year',
+    'Cargando la base de mapas…': 'Loading the map database…',
+    'Sin resultados': 'No results',
+    'Agregá otro mapa…': 'Add another map…',
+    'Buscá un mapa por nombre, artista o dificultad…': 'Search a map by name, artist or difficulty…',
+    'Estado del mapa en osu!': 'Map status on osu!',
+    'Solo los que tengo': 'Only maps I have',
+    'Sacar todos los filtros': 'Clear all filters',
+    'Buscá un mapa arriba (o tocá "parecidos" en cualquier tarjeta) para ver mapas con el mismo estilo.':
+      'Search for a map above (or click "similar" on any card) to see maps with the same style.',
+    '{n} mapas · de {m} en la base': '{n} maps · out of {m} in the database',
+    'Ningún mapa cumple esos filtros. Probá abrir un poco los rangos.': 'No map matches those filters. Try widening the ranges a bit.',
+
+    // ---------- tu perfil (top plays) ----------
+    'saltos': 'jumps',
+    'saltos grandes': 'big jumps',
+    'saltos de ida y vuelta': 'back-and-forth jumps',
+    'bursts': 'bursts',
+    'streams largos': 'long streams',
+    'streams muy largos (resistencia)': 'very long streams (stamina)',
+    'sliders': 'sliders',
+    'cambios de velocidad de slider (tech)': 'slider velocity changes (tech)',
+    'ritmos variados': 'varied rhythms',
+    'mapas densos': 'dense maps',
+    'No hay conexión con el servidor. Probá de nuevo en un rato.': 'No connection to the server. Try again in a bit.',
+    'Buscando a {x}…': 'Looking up {x}…',
+    'Preparando mapas de tu top que no están en la base ({i} de {n})…': 'Preparing maps from your top that aren’t in the database ({i} of {n})…',
+    'PRECISIÓN': 'ACCURACY',
+    'PARTIDAS': 'PLAYS',
+    'Tu top 100 en números': 'Your top 100 in numbers',
+    'estrellas sin mods (top 20)': 'stars without mods (top 20)',
+    'BPM real': 'Real BPM',
+    'con tus mods': 'with your mods',
+    '{a} de {b}': '{a} of {b}',
+    'promedio del top': 'top average',
+    'en tu top 100': 'in your top 100',
+    'Aim o velocidad': 'Aim or speed',
+    'de qué depende la dificultad de tus mapas': 'what your maps’ difficulty comes from',
+    'velocidad': 'speed',
+    'Tu top es más de <b style="color:var(--pink)">aim</b> que el mapa promedio.': 'Your top leans more on <b style="color:var(--pink)">aim</b> than the average map.',
+    'Tu top es más de <b style="color:var(--great)">velocidad</b> que el mapa promedio.': 'Your top leans more on <b style="color:var(--great)">speed</b> than the average map.',
+    'Tu top está equilibrado entre aim y velocidad.': 'Your top is balanced between aim and speed.',
+    '(la línea gris es el promedio)': '(the gray line is the average)',
+    'Tu estilo': 'Your style',
+    'comparado con un mapa ranked promedio': 'compared with an average ranked map',
+    'Tu top tiene mucho de…': 'Your top has a lot of…',
+    'Nada en particular: tu top es variado.': 'Nothing in particular: your top is varied.',
+    'Casi no tenés…': 'You barely have…',
+    'No hay huecos claros. ¡Top completo!': 'No clear gaps. Well-rounded top!',
+    'Lo que casi no aparece en tu top suele ser lo que más te cuesta: abajo tenés mapas para practicarlo.': 'What barely shows up in your top is usually what you find hardest: below are maps to practice it.',
+    'Para sumar pp': 'To gain pp',
+    'parecidos a tus mejores jugadas': 'similar to your best plays',
+    ' · tu top es mayormente con DT: el pp que se muestra es con DT': ' · your top is mostly DT: the pp shown is with DT',
+    'Todavía no hay suficientes mapas en la base.': 'Not enough maps in the database yet.',
+    'Para cubrir lo que te falta': 'To fill your gaps',
+    'lo que casi no aparece en tu top, un poco por encima de tu nivel': 'what barely shows up in your top, a bit above your level',
+    'Tus top plays': 'Your top plays',
+
+    // ---------- sesión, carpeta y app de escritorio ----------
+    'No se pudo iniciar sesión con osu!. Probá de nuevo.': 'Couldn’t log in with osu!. Try again.',
+    'Iniciar sesión con osu!': 'Log in with osu!',
+    'sin conexión': 'no connection',
+    'Seguí en tu navegador: cuando aceptes, volvés solo acá.': 'Continue in your browser: once you accept, you’ll come back here automatically.',
+    'No pude abrir el navegador ({x}).': 'Couldn’t open the browser ({x}).',
+    'Cerrar sesión': 'Log out',
+    'Iniciá sesión con tu cuenta de osu!': 'Log in with your osu! account',
+    'Vemos tu perfil y tus top plays al toque, sin escribir nada. Solo leemos tu nombre público: nunca tu contraseña.':
+      'We show your profile and top plays right away, no typing needed. We only read your public name: never your password.',
+    'o escribí un nombre de usuario': 'or type a username',
+    'Carpeta de osu!: {x}': 'osu! folder: {x}',
+    'cambiar': 'change',
+    'Elegir la carpeta de osu!': 'Choose the osu! folder',
+    'No encontré tu carpeta de osu!. Elegila para ver tus replays, skins y mapas.': 'I couldn’t find your osu! folder. Choose it to see your replays, skins and maps.',
+    'Elegir carpeta': 'Choose folder',
+    'Cerrar': 'Close',
+    'Terminaste un mapa': 'You finished a map',
+    'Ver qué fallé': 'See what I missed',
+    'Hay una versión nueva de osu!coach ({x}). Se instala en segundos y la app se vuelve a abrir.': 'There’s a new version of osu!coach ({x}). It installs in seconds and the app reopens.',
+    'Actualizar': 'Update',
+    'Actualizando…': 'Updating…',
+    'No se pudo actualizar.': 'Couldn’t update.',
+    'Listo': 'Done',
+  };
+
+  // Idioma: el que elegiste (se guarda en este navegador) o, la primera vez, el del navegador.
+  const KEY = 'osu-coach-lang';
+  let saved = null;
+  try { saved = localStorage.getItem(KEY); } catch { /* sin localStorage */ }
+  const lang = saved === 'es' || saved === 'en' ? saved : /^es\b/i.test(navigator.language || '') ? 'es' : 'en';
+  document.documentElement.lang = lang;
+
+  const missing = new Set(); // textos sin traducir (para revisar desde la consola: I18N.missing)
+  function t(s, vars) {
+    let out = s;
+    if (lang === 'en' && s) {
+      if (EN[s] != null) out = EN[s]; else missing.add(s);
+    }
+    return vars ? out.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : out;
+  }
+  const norm = (h) => h.replace(/\s+/g, ' ').trim();
+  // Traduce lo marcado en el HTML: data-t (el contenido) y data-t-attr="placeholder,title" (atributos).
+  function apply(root = document) {
+    for (const el of root.querySelectorAll('[data-t]')) {
+      el._tKey ??= norm(el.innerHTML);
+      el.innerHTML = t(el._tKey);
+    }
+    for (const el of root.querySelectorAll('[data-t-attr]')) {
+      el._tAttr ??= {};
+      for (const a of el.dataset.tAttr.split(',')) {
+        el._tAttr[a] ??= el.getAttribute(a) ?? '';
+        el.setAttribute(a, t(el._tAttr[a]));
+      }
+    }
+    const sel = root.querySelector?.('#langSel');
+    if (sel) {
+      sel.querySelectorAll('[data-lang]').forEach((b) => b.classList.toggle('on', b.dataset.lang === lang));
+      sel.onclick = (e) => {
+        const b = e.target.closest('[data-lang]');
+        if (!b || b.dataset.lang === lang) return;
+        try { localStorage.setItem(KEY, b.dataset.lang); } catch { /* igual cambia por esta vez */ }
+        location.reload(); // así todo lo que ya estaba en pantalla se vuelve a armar en el idioma nuevo
+      };
+    }
+  }
+
+  window.I18N = { lang, t, apply, missing, EN };
+})();

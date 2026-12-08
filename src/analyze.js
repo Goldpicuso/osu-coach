@@ -393,7 +393,9 @@ function findings(r) {
   const total = Object.values(r.byKind).reduce((s, g) => ({ n: s.n + g.n, bad: s.bad + g.miss + g.meh }), { n: 0, bad: 0 });
   const base = pct(total.bad, total.n);
   // id: qué hay que entrenar (lo usa recommend.js para elegir mapas)
-  const add = (id, severity, title, detail, tip) => out.push({ id, severity, title, detail, tip });
+  // Cada texto va como [plantilla, valores]: así la página lo puede traducir (web/i18n.js) y acá queda en español.
+  const fill = (x) => (Array.isArray(x) ? x[0].replace(/\{(\w+)\}/g, (m, k) => (k in x[1] ? x[1][k] : m)) : x);
+  const add = (id, severity, title, detail, tip) => out.push({ id, severity, title: fill(title), detail: fill(detail), tip: tip && fill(tip), tr: { title, detail, tip } });
 
   for (const [kind, g] of Object.entries(r.byKind)) {
     if (kind === 'otro' || g.n < 8) continue;
@@ -406,8 +408,8 @@ function findings(r) {
       };
       const ids = { 'salto grande': 'big-jumps', salto: 'jumps', burst: 'bursts', 'stream largo': 'streams' };
       add(ids[kind], g.badRate >= base * 2.5 ? 'alta' : 'media',
-        `Problemas en ${kind}`,
-        `${g.badRate}% de errores (100/50/miss) en ${kind} contra ${base}% en todo el mapa (${g.miss} misses en ${g.n} notas).`,
+        ['Problemas en {kind}', { kind }],
+        ['{rate}% de errores (100/50/miss) en {kind} contra {base}% en todo el mapa ({miss} misses en {n} notas).', { rate: g.badRate, kind, base, miss: g.miss, n: g.n }],
         tips[kind]);
     }
   }
@@ -416,8 +418,8 @@ function findings(r) {
   if (ang.length >= 2 && ang[0][1].badRate >= ang[ang.length - 1][1].badRate * 1.8
     && ang[0][1].badRate - ang[ang.length - 1][1].badRate >= 3 && ang[0][1].miss + ang[0][1].meh >= 3) {
     const angId = ang[0][0].startsWith('cerrado') ? 'sharp-angles' : ang[0][0].startsWith('abierto') ? 'wide-angles' : 'mid-angles';
-    add(angId, 'media', `Saltos con ángulo ${ang[0][0].split(' ')[0]}`,
-      `En saltos con ángulo ${ang[0][0]} tenés ${ang[0][1].badRate}% de errores, contra ${ang[ang.length - 1][1].badRate}% en ángulo ${ang[ang.length - 1][0]}.`,
+    add(angId, 'media', ['Saltos con ángulo {a}', { a: ang[0][0].split(' ')[0] }],
+      ['En saltos con ángulo {a} tenés {rate}% de errores, contra {rate2}% en ángulo {a2}.', { a: ang[0][0], rate: ang[0][1].badRate, rate2: ang[ang.length - 1][1].badRate, a2: ang[ang.length - 1][0] }],
       ang[0][0].startsWith('cerrado')
         ? 'Te cuesta frenar y volver: practicá mapas con saltos de ida y vuelta (back-and-forth).'
         : 'Te cuestan los cambios de dirección: practicá mapas con saltos en ángulos variados.');
@@ -426,7 +428,7 @@ function findings(r) {
   if (r.aim.jumpSamples >= 15 && Math.abs(r.aim.overaim) >= 0.25) {
     const over = r.aim.overaim > 0;
     add(over ? 'overaim' : 'underaim', 'media', over ? 'Te pasás en los saltos (overaim)' : 'No llegás en los saltos (underaim)',
-      `En promedio golpeás ${Math.abs(r.aim.overaim * 100).toFixed(0)}% de un radio ${over ? 'más allá' : 'antes'} del centro, en la dirección del salto.`,
+      [over ? 'En promedio golpeás {p}% de un radio más allá del centro, en la dirección del salto.' : 'En promedio golpeás {p}% de un radio antes del centro, en la dirección del salto.', { p: Math.abs(r.aim.overaim * 100).toFixed(0) }],
       over ? 'Probá bajar un poco la sensibilidad o concentrate en frenar el cursor en el círculo.'
         : 'Probá subir un poco la sensibilidad o mover el cursor con más decisión.');
   }
@@ -434,26 +436,26 @@ function findings(r) {
   const sh = r.streamHalf;
   if (sh.final.n >= 20 && sh.inicio.n >= 20 && sh.final.badRate >= sh.inicio.badRate * 1.7 && sh.final.miss + sh.final.meh >= 3) {
     add('stamina', 'alta', 'Te cansás en los streams',
-      `En la segunda mitad de los streams largos tenés ${sh.final.badRate}% de errores, contra ${sh.inicio.badRate}% en la primera mitad.`,
+      ['En la segunda mitad de los streams largos tenés {a}% de errores, contra {b}% en la primera mitad.', { a: sh.final.badRate, b: sh.inicio.badRate }],
       'Es resistencia: practicá mapas con streams largos a un BPM 10-20 menor y subí de a poco.');
   }
 
   const t = r.timing;
   if (Math.abs(t.meanError) >= 6) {
     add('offset', 'baja', t.meanError > 0 ? 'Tocás tarde' : 'Tocás temprano',
-      `En promedio tocás ${Math.abs(t.meanError).toFixed(1)} ms ${t.meanError > 0 ? 'tarde' : 'temprano'}.`,
-      `Si siempre te pasa, ajustá el offset local del mapa (Alt + o +/-) o el offset global en Opciones.`);
+      [t.meanError > 0 ? 'En promedio tocás {ms} ms tarde.' : 'En promedio tocás {ms} ms temprano.', { ms: Math.abs(t.meanError).toFixed(1) }],
+      'Si siempre te pasa, ajustá el offset local del mapa (Alt + o +/-) o el offset global en Opciones.');
   }
   if (sh.final.n + sh.inicio.n >= 10 && t.streamMeanError - t.meanError >= 8) {
     add('stream-speed', 'media', 'Llegás tarde en los streams',
-      `En los streams largos tocás ${t.streamMeanError.toFixed(1)} ms tarde (en el resto: ${t.meanError.toFixed(1)} ms). Te cuesta mantener la velocidad.`,
+      ['En los streams largos tocás {a} ms tarde (en el resto: {b} ms). Te cuesta mantener la velocidad.', { a: t.streamMeanError.toFixed(1), b: t.meanError.toFixed(1) }],
       'Practicá streams a menor BPM con metrónomo mental: buscá tocar parejo, no rápido.');
   }
 
   const sliders = r.objects.filter((o) => o.slider).length;
   if (r.simulated.sliderBreaks >= Math.max(3, sliders * 0.02)) {
     add('sliders', 'media', 'Rompés sliders',
-      `Se detectaron ${r.simulated.sliderBreaks} sliders rotos (soltás la tecla antes o el cursor se sale del slider).`,
+      ['Se detectaron {n} sliders rotos (soltás la tecla antes o el cursor se sale del slider).', { n: r.simulated.sliderBreaks }],
       'Mantené apretada la tecla hasta el final del slider y seguí la bolita: practicá mapas con muchos sliders rápidos.');
   }
 
@@ -461,16 +463,16 @@ function findings(r) {
   const nm = r.simulated.misses;
   if (nm >= 4 && (mk.aim || 0) / nm >= 0.6) {
     add('aim-misses', 'info', 'La mayoría de tus misses son de aim',
-      `${mk.aim} de ${nm} misses fueron tocando a tiempo pero con el cursor fuera del círculo.`, null);
+      ['{a} de {n} misses fueron tocando a tiempo pero con el cursor fuera del círculo.', { a: mk.aim, n: nm }], null);
   } else if (nm >= 4 && (mk['sin tocar'] || 0) / nm >= 0.5) {
     add('rhythm-misses', 'info', 'Muchos misses sin tocar',
-      `${mk['sin tocar']} de ${nm} misses fueron notas que no tocaste: suele pasar al perder el ritmo o desincronizar las teclas.`, null);
+      ['{a} de {n} misses fueron notas que no tocaste: suele pasar al perder el ritmo o desincronizar las teclas.', { a: mk['sin tocar'], n: nm }], null);
   }
 
   const q = r.quarters;
   if (q[3].n >= 20 && q[3].badRate >= Math.max(1, mean(q.slice(0, 3).map((g) => g.badRate))) * 1.8 && q[3].miss + q[3].meh >= 4) {
     add('endurance', 'baja', 'Empeorás al final del mapa',
-      `En el último cuarto tenés ${q[3].badRate}% de errores, bastante más que en el resto.`,
+      ['En el último cuarto tenés {rate}% de errores, bastante más que en el resto.', { rate: q[3].badRate }],
       'Puede ser cansancio o nervios: jugar mapas más largos ayuda con las dos cosas.');
   }
 

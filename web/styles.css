@@ -28,6 +28,11 @@ nav .wrap { overflow-x: auto; scrollbar-width: none; }
 .tabs a.on { background: var(--pink-soft); color: var(--pink); }
 .navdrop { margin-left: auto; border: 1.5px dashed var(--line); border-radius: 999px; padding: 8px 16px; color: var(--muted); font-size: 14px; font-weight: 600; cursor: pointer; }
 .navdrop:hover { border-color: var(--pink); color: var(--pink); }
+/* idioma: ES / EN */
+.langsel { display: flex; flex-shrink: 0; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.langsel button { background: none; border: 0; border-radius: 999px; padding: 4px 9px; color: var(--muted); font: 800 12px Nunito, sans-serif; cursor: pointer; }
+.langsel button:hover { color: var(--text); }
+.langsel button.on { background: var(--pink-soft); color: var(--pink); }
 .navuser { display: flex; align-items: center; gap: 6px; flex-shrink: 0; white-space: nowrap; }
 .navuser .login { padding: 8px 14px; font-size: 14px; }
 .navuser .me { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 14px; }
@@ -398,7 +403,7 @@ html.intro-on { overflow: hidden; }
   nav .wrap { flex-wrap: wrap; height: auto; min-height: 64px; gap: 10px; overflow: visible; padding-top: 10px; padding-bottom: 10px; }
   .logo { margin-right: auto; }
   .navtoggle { display: block; order: 3; }
-  .navvol { order: 1; } .navuser { order: 2; }
+  .navvol { order: 1; } .langsel { order: 2; } .navuser { order: 2; }
   .tabs, .navdrop { display: none; }
   nav.open .tabs { display: flex; flex-direction: column; width: 100%; order: 10; gap: 4px; animation: popIn .18s var(--ease) both; }
   nav.open .tabs a { padding: 11px 14px; font-size: 16px; }

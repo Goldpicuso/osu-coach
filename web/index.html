@@ -10,6 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 <link rel="icon" type="image/svg+xml" href="logo.svg">
+<script src="i18n.js"></script>
 </head>
 <body>
 <!-- Animación de entrada: el logo se arma y se abre la página (una vez por visita) -->
@@ -23,13 +24,14 @@
       <path class="i-arrow" d="M58 37 L69 37 L69 48" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
     <div class="i-name">osu!<span>coach</span></div>
-    <div class="i-by">creado por GoldPicuso</div>
+    <div class="i-by" data-t>creado por GoldPicuso</div>
   </div>
 </div>
 <script>
   // Solo la primera vez en esta visita, y nunca con "reducir movimiento".
   (function () {
     var el = document.getElementById('intro');
+    I18N.apply(el);
     if (sessionStorage.getItem('oc-intro') || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.remove(); return; }
     sessionStorage.setItem('oc-intro', '1');
     document.documentElement.classList.add('intro-on');
@@ -38,28 +40,29 @@
   })();
 </script>
 <nav><div class="wrap">
-  <a class="logo" href="#/perfil"><img src="logo.svg" alt=""><b class="lname"><i>osu!<span>coach</span></i><small>por GoldPicuso</small></b></a>
+  <a class="logo" href="#/perfil"><img src="logo.svg" alt=""><b class="lname"><i>osu!<span>coach</span></i><small data-t>por GoldPicuso</small></b></a>
   <div class="tabs">
-    <a href="#/perfil" data-tab="perfil">Tu perfil</a>
-    <a href="#/analizar" data-tab="analizar">Analizar replay</a>
-    <a href="#/completo" data-tab="completo">Análisis completo</a>
-    <a href="#/parecidos" data-tab="parecidos">Mapas parecidos</a>
-    <a href="#/descargas" data-tab="descargas">Descargas <span class="count" id="packCount" hidden></span></a>
+    <a href="#/perfil" data-tab="perfil" data-t>Tu perfil</a>
+    <a href="#/analizar" data-tab="analizar" data-t>Analizar replay</a>
+    <a href="#/completo" data-tab="completo" data-t>Análisis completo</a>
+    <a href="#/parecidos" data-tab="parecidos" data-t>Mapas parecidos</a>
+    <a href="#/descargas" data-tab="descargas"><span data-t>Descargas</span> <span class="count" id="packCount" hidden></span></a>
   </div>
-  <div class="navdrop" id="navOpen">⬆ Abrir replay (.osr)</div>
+  <div class="navdrop" id="navOpen" data-t>⬆ Abrir replay (.osr)</div>
+  <div class="langsel" id="langSel" role="group" aria-label="Idioma / Language"><button data-lang="es" title="Español">ES</button><button data-lang="en" title="English">EN</button></div>
   <div class="navuser" id="navUser"></div>
-  <button class="navtoggle" id="navToggle" title="Menú" aria-label="Menú">☰</button>
+  <button class="navtoggle" id="navToggle" title="Menú" aria-label="Menú" data-t-attr="title,aria-label">☰</button>
 </div></nav>
 
 <main class="wrap">
   <!-- PERFIL (top plays) -->
   <div id="view-perfil" class="view" hidden>
     <section>
-      <h2>Tu perfil <small>un análisis rápido de tus mejores jugadas</small></h2>
+      <h2 data-t>Tu perfil <small>un análisis rápido de tus mejores jugadas</small></h2>
       <div id="uLogin"></div>
       <form class="searchbar" id="uForm">
-        <input id="uInput" placeholder="Tu nombre de usuario de osu! (o el de cualquier jugador)" autocomplete="off">
-        <button class="btn pri" type="submit">Analizar top plays</button>
+        <input id="uInput" data-t-attr="placeholder" placeholder="Tu nombre de usuario de osu! (o el de cualquier jugador)" autocomplete="off">
+        <button class="btn pri" type="submit" data-t>Analizar top plays</button>
       </form>
       <div class="progress" id="uProg" hidden><div></div></div>
       <div class="muted" id="uStatus" style="font-weight:700;margin-top:8px"></div>
@@ -71,11 +74,11 @@
   <div id="view-analizar" class="view">
     <div id="a-start">
       <div class="drop" id="dropzone">
-        <div class="big">Soltá un replay <span>.osr</span> acá</div>
-        <p>o hacé clic para elegirlo · funciona con replays de stable y de lazer</p>
+        <div class="big" data-t>Soltá un replay <span>.osr</span> acá</div>
+        <p data-t>o hacé clic para elegirlo · funciona con replays de stable y de lazer</p>
       </div>
       <div class="recent" id="recentBox" hidden>
-        <h2>Tus últimos replays <small>de tu carpeta de osu!</small></h2>
+        <h2 data-t>Tus últimos replays <small>de tu carpeta de osu!</small></h2>
         <div class="rlist" id="recent"></div>
       </div>
     </div>
@@ -85,14 +88,14 @@
   <!-- ANÁLISIS COMPLETO -->
   <div id="view-completo" class="view" hidden>
     <section>
-      <h2>Análisis completo <small>tus debilidades a lo largo de muchas partidas</small></h2>
+      <h2 data-t>Análisis completo <small>tus debilidades a lo largo de muchas partidas</small></h2>
       <div class="panel">
         <div class="ctrlrow">
-          <span class="muted" style="font-weight:800">Últimos</span>
+          <span class="muted" style="font-weight:800" data-t>Últimos</span>
           <div class="seg" id="cN"></div>
-          <button class="btn pri" id="cRun">Analizar mis replays</button>
-          <span class="muted" style="font-weight:700">o</span>
-          <button class="btn" id="cFiles">Elegir archivos .osr…</button>
+          <button class="btn pri" id="cRun" data-t>Analizar mis replays</button>
+          <span class="muted" style="font-weight:700" data-t>o</span>
+          <button class="btn" id="cFiles" data-t>Elegir archivos .osr…</button>
           <input type="file" id="cFilesInput" accept=".osr" multiple hidden>
           <span class="muted" id="cStatus" style="font-weight:700"></span>
         </div>
@@ -105,24 +108,24 @@
   <!-- DESCARGAS -->
   <div id="view-descargas" class="view" hidden>
     <section>
-      <h2>Tu pack de mapas <small>juntá mapas con "+ pack" desde cualquier lista y bajalos juntos</small></h2>
+      <h2 data-t>Tu pack de mapas <small>juntá mapas con "+ pack" desde cualquier lista y bajalos juntos</small></h2>
       <div id="packBox"></div>
     </section>
     <section id="appSection">
-      <h2>App de escritorio <small>para Windows</small></h2>
+      <h2 data-t>App de escritorio <small>para Windows</small></h2>
       <div class="appcard">
         <div class="applogo"><img src="logo.svg" alt=""></div>
         <div>
-          <h3>osu!coach para Windows</h3>
+          <h3 data-t>osu!coach para Windows</h3>
           <ul>
-            <li>Lee tu carpeta de osu! sola: tus replays, tus skins y tus mapas, sin subir archivos.</li>
-            <li>Cuando terminás un mapa en osu!, te avisa y te muestra qué fallaste en el visor.</li>
-            <li>Los mapas que bajás se importan solos en osu!.</li>
-            <li>Marca los mapas que ya tenés y se actualiza sola cuando hay versión nueva.</li>
-            <li>Gratis, sin anuncios.</li>
+            <li data-t>Lee tu carpeta de osu! sola: tus replays, tus skins y tus mapas, sin subir archivos.</li>
+            <li data-t>Cuando terminás un mapa en osu!, te avisa y te muestra qué fallaste en el visor.</li>
+            <li data-t>Los mapas que bajás se importan solos en osu!.</li>
+            <li data-t>Marca los mapas que ya tenés y se actualiza sola cuando hay versión nueva.</li>
+            <li data-t>Gratis, sin anuncios.</li>
           </ul>
-          <a class="btn pri" href="https://github.com/Goldpicuso/osu-coach/releases/latest" target="_blank" rel="noopener">⬇ Descargar para Windows</a>
-          <p class="muted" style="font-size:13px;margin-top:10px">Bajá el archivo <b>…x64-setup.exe</b> y abrilo. Si Windows dice "Windows protegió tu PC",
+          <a class="btn pri" href="https://github.com/Goldpicuso/osu-coach/releases/latest" target="_blank" rel="noopener" data-t>⬇ Descargar para Windows</a>
+          <p class="muted" style="font-size:13px;margin-top:10px" data-t>Bajá el archivo <b>…x64-setup.exe</b> y abrilo. Si Windows dice "Windows protegió tu PC",
             tocá <b>Más información → Ejecutar de todas formas</b> (pasa con las apps gratis sin certificado pago).</p>
         </div>
       </div>
@@ -132,10 +135,10 @@
   <!-- PARECIDOS -->
   <div id="view-parecidos" class="view" hidden>
     <section>
-      <h2>Mapas parecidos <small>elegí uno o varios mapas y filtrá</small></h2>
+      <h2 data-t>Mapas parecidos <small>elegí uno o varios mapas y filtrá</small></h2>
       <div class="searchbar" id="pSearch">
         <span id="pRefs" style="display:contents"></span>
-        <input id="pInput" placeholder="Buscá un mapa por nombre, artista o dificultad…" autocomplete="off">
+        <input id="pInput" data-t-attr="placeholder" placeholder="Buscá un mapa por nombre, artista o dificultad…" autocomplete="off">
         <div class="suggest" id="pSuggest" hidden></div>
       </div>
       <div class="filters" id="pFilters" style="margin-top:14px"></div>
@@ -144,15 +147,15 @@
   </div>
 </main>
 <footer>
-  <div class="credit">© 2026 osu!coach · creado por <a href="https://osu.ppy.sh/users/GoldPicuso" target="_blank" rel="noopener">GoldPicuso</a><a id="appLink" class="applink" href="https://github.com/Goldpicuso/osu-coach/releases/latest" target="_blank" rel="noopener">⬇ App para Windows</a><a id="discordLink" class="discord" target="_blank" rel="noopener" hidden>Unite al Discord</a></div>
-  <div>proyecto de la comunidad, no afiliado a osu! ni a ppy · los mapas, portadas y previews son de osu! · los análisis se hacen en tu navegador</div>
+  <div class="credit">© 2026 osu!coach · <span data-t>creado por</span> <a href="https://osu.ppy.sh/users/GoldPicuso" target="_blank" rel="noopener">GoldPicuso</a><a id="appLink" class="applink" href="https://github.com/Goldpicuso/osu-coach/releases/latest" target="_blank" rel="noopener" data-t>⬇ App para Windows</a><a id="discordLink" class="discord" target="_blank" rel="noopener" hidden data-t>Unite al Discord</a></div>
+  <div data-t>proyecto de la comunidad, no afiliado a osu! ni a ppy · los mapas, portadas y previews son de osu! · los análisis se hacen en tu navegador</div>
 </footer>
 
 <!-- Volumen de las canciones: flotante, se puede arrastrar desde ⠿ -->
 <div class="volfloat" id="navVol">
-  <span class="grip" id="volGrip" title="Arrastrar">⠿</span>
-  <button class="volbtn" id="volBtn" title="Volumen de las canciones">🔊</button>
-  <div class="volpop" hidden><input type="range" id="volAll" min="0" max="1" step="0.05" aria-label="Volumen"><b id="volPct"></b></div>
+  <span class="grip" id="volGrip" title="Arrastrar" data-t-attr="title">⠿</span>
+  <button class="volbtn" id="volBtn" title="Volumen de las canciones" data-t-attr="title">🔊</button>
+  <div class="volpop" hidden><input type="range" id="volAll" min="0" max="1" step="0.05" aria-label="Volumen" data-t-attr="aria-label"><b id="volPct"></b></div>
 </div>
 
 <input type="file" id="osrInput" accept=".osr" hidden>
