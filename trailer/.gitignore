@@ -1,0 +1,7 @@
+rec/
+shots/
+out/
+rec-log.txt
+node_modules/
+render-*.log
+rec-live-*.log

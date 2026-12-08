@@ -1,0 +1,477 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>osu!coach trailer</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>html,body{margin:0;background:#131118;overflow:hidden}canvas{display:block}</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<script type="module">
+// Arma cada cuadro del trailer en un canvas. render.mjs llama a renderAt(t) cuadro por cuadro.
+// Abrilo con ?o=v (vertical 1080x1920) o ?o=h (horizontal 1920x1080); con &play=1 se reproduce solo.
+import { BEAT, BAR, SCENES, DURATION, HOOK_WORDS } from './timeline.js';
+
+const O = new URLSearchParams(location.search).get('o') || 'v';
+const V = O === 'v';
+const W = V ? 1080 : 1920, H = V ? 1920 : 1080;
+const cv = document.getElementById('cv'); cv.width = W; cv.height = H;
+const g = cv.getContext('2d');
+const PINK = '#ff66aa', PURPLE = '#c94bff', TEXT = '#ece8f4', MUTED = '#9a93a8', BG = '#131118', RED = '#ff5566';
+const SITE = 'osu-coach.osucoach.workers.dev';
+const FONT = (w, s) => `${w} ${s}px Nunito, system-ui, sans-serif`;
+
+// ---------- utilidades ----------
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, k) => a + (b - a) * k;
+const easeOut = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const easeInOut = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const back = (x) => { x = clamp(x); const c = 1.9; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+const lerpRect = (a, b, k) => ({ x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), w: lerp(a.w, b.w, k), h: lerp(a.h, b.h, k) });
+
+// ---------- grabaciones ----------
+const metas = {};
+for (const c of ['drop', 'viewer', 'findings', 'maps', 'live', 'similar', 'pack', 'shared']) {
+  try { metas[c] = await (await fetch(`rec/${O}/${c}/meta.json`)).json(); } catch { /* falta la toma */ }
+}
+const cache = new Map();
+function img(src) {
+  let p = cache.get(src);
+  if (!p) {
+    const im = new Image(); im.src = src;
+    p = im.decode().then(() => im, () => null);
+    cache.set(src, p);
+    if (cache.size > 90) cache.delete(cache.keys().next().value);
+  }
+  return p;
+}
+const clipFrame = (clip, tc) => { const m = metas[clip]; const i = clamp(Math.round(tc * m.fps), 0, m.frames - 1); return `rec/${O}/${clip}/f_${String(i).padStart(5, '0')}.jpg`; };
+const px = (m, r) => ({ x: r.x * m.dsf, y: r.y * m.dsf, w: r.w * m.dsf, h: r.h * m.dsf }); // css → px de la grabación
+// agranda un rectángulo hasta la proporción a (ancho/alto), sin salirse de la grabación
+function fit(m, r, a, pad = 0) {
+  const CW = m.w * m.dsf, CH = m.h * m.dsf;
+  let { x, y, w, h } = { x: r.x - pad, y: r.y - pad, w: r.w + pad * 2, h: r.h + pad * 2 };
+  if (w / h < a) { const nw = h * a; x -= (nw - w) / 2; w = nw; } else { const nh = w / a; y -= (nh - h) / 2; h = nh; }
+  if (w > CW) { const k = CW / w; w *= k; h *= k; }
+  if (h > CH) { const k = CH / h; w *= k; h *= k; }
+  x = clamp(x, 0, CW - w); y = clamp(y, 0, CH - h);
+  return { x, y, w, h };
+}
+
+// ---------- diseño ----------
+const CARD = V ? { x: 60, y: 520, w: 960, h: 1300 } : { x: 250, y: 200, w: 1420, h: 799 };
+const CAP = V ? { y: 250, size: 92, max: 980, lh: 108 } : { y: 112, size: 66, max: 1700, lh: 76 };
+
+// Fondo: oscuro, con brillos rosa/violeta que se mueven y círculos como de osu!
+function background(t, strength = 1) {
+  g.fillStyle = BG; g.fillRect(0, 0, W, H);
+  const blobs = [[0.2, 0.15, PINK, 0.22], [0.85, 0.35, PURPLE, 0.2], [0.4, 0.9, PINK, 0.14]];
+  for (const [bx, by, c, a] of blobs) {
+    const x = (bx + 0.05 * Math.sin(t * 0.5 + bx * 9)) * W, y = (by + 0.04 * Math.cos(t * 0.4 + by * 7)) * H;
+    const r = Math.max(W, H) * 0.55;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, c + Math.round(a * strength * 255).toString(16).padStart(2, '0')); gr.addColorStop(1, c + '00');
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  }
+  // anillos que se agrandan (como el círculo de aproximación)
+  for (let i = 0; i < 6; i++) {
+    const period = 3.2, k = ((t + i * period / 6) % period) / period;
+    const cx = W * (0.15 + 0.7 * ((i * 0.37) % 1)), cy = H * (0.1 + 0.8 * ((i * 0.61) % 1));
+    g.strokeStyle = `rgba(255,102,170,${0.12 * (1 - k) * strength})`; g.lineWidth = 4;
+    g.beginPath(); g.arc(cx, cy, 30 + k * 220, 0, Math.PI * 2); g.stroke();
+  }
+}
+
+// Texto con resaltado: las palabras entre *asteriscos* van en rosa.
+function words(line) {
+  const out = []; let pink = false;
+  for (const part of line.split(/(\*)/)) { if (part === '*') { pink = !pink; continue; } for (const w of part.split(' ')) if (w) out.push({ w, pink }); }
+  return out;
+}
+// Título que entra palabra por palabra con un rebote
+function caption(lines, tl, { y = CAP.y, size = CAP.size, lh = CAP.lh, delay = 0, out = Infinity } = {}) {
+  if (!V) { lines = [lines.join(' ')]; }
+  let i = 0;
+  const fade = 1 - clamp((tl - out) / 0.2);
+  lines.forEach((line, li) => {
+    const ws = words(line);
+    g.font = FONT(900, size);
+    const sp = size * 0.28;
+    let total = ws.reduce((s, w) => s + g.measureText(w.w).width, 0) + sp * (ws.length - 1);
+    const k = Math.min(1, CAP.max / total);
+    const fs = size * k; g.font = FONT(900, fs); total *= k;
+    let x = W / 2 - total / 2;
+    for (const w of ws) {
+      const ww = g.measureText(w.w).width;
+      const a = clamp((tl - delay - i * 0.07) / 0.28);
+      if (a > 0) {
+        const s = back(a);
+        g.save();
+        g.globalAlpha = clamp(a * 3) * fade;
+        g.translate(x + ww / 2, y + li * lh * k + (1 - easeOut(a)) * 40);
+        g.scale(s, s);
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.shadowColor = w.pink ? 'rgba(255,102,170,.55)' : 'rgba(0,0,0,.6)'; g.shadowBlur = w.pink ? 30 : 18;
+        g.fillStyle = w.pink ? PINK : '#fff';
+        g.fillText(w.w, 0, 0);
+        g.restore();
+      }
+      x += ww + sp * k; i++;
+    }
+  });
+}
+function smallText(text, x, y, { size = 34, color = MUTED, weight = 800, align = 'center', alpha = 1 } = {}) {
+  g.save(); g.globalAlpha = alpha; g.font = FONT(weight, size); g.fillStyle = color; g.textAlign = align; g.textBaseline = 'middle'; g.fillText(text, x, y); g.restore();
+}
+function pill(text, cx, cy, { size = 36, bg = PINK, color = '#fff', alpha = 1, scale = 1, padX = 30, padY = 18 } = {}) {
+  g.save(); g.globalAlpha = alpha; g.translate(cx, cy); g.scale(scale, scale);
+  g.font = FONT(900, size); const w = g.measureText(text).width + padX * 2, h = size + padY * 2;
+  g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 24;
+  g.fillStyle = bg; rr(-w / 2, -h / 2, w, h, h / 2); g.fill();
+  g.shadowBlur = 0; g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 0, 2);
+  g.restore();
+  return w;
+}
+
+// La grabación dentro de la "tarjeta" (con el recorte src, que puede moverse)
+let logo = null;
+async function card(clip, tc, src, { alpha = 1, scale = 1, dest = CARD, glow = 1 } = {}) {
+  const im = await img(clipFrame(clip, tc));
+  g.save();
+  g.globalAlpha = alpha;
+  const cx = dest.x + dest.w / 2, cy = dest.y + dest.h / 2;
+  g.translate(cx, cy); g.scale(scale, scale); g.translate(-cx, -cy);
+  g.shadowColor = `rgba(255,102,170,${0.35 * glow})`; g.shadowBlur = 60;
+  g.fillStyle = BG; rr(dest.x, dest.y, dest.w, dest.h, 36); g.fill();
+  g.shadowBlur = 0;
+  rr(dest.x, dest.y, dest.w, dest.h, 36); g.clip();
+  if (im) g.drawImage(im, src.x, src.y, src.w, src.h, dest.x, dest.y, dest.w, dest.h);
+  g.restore();
+  g.save(); g.globalAlpha = alpha * 0.5; g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 2;
+  const c2x = dest.x + dest.w / 2, c2y = dest.y + dest.h / 2; g.translate(c2x, c2y); g.scale(scale, scale); g.translate(-c2x, -c2y);
+  rr(dest.x, dest.y, dest.w, dest.h, 36); g.stroke(); g.restore();
+}
+// Pasa un punto de la grabación (css) a la pantalla del trailer
+const toScreen = (m, src, x, y, dest = CARD) => ({ x: dest.x + (x * m.dsf - src.x) / src.w * dest.w, y: dest.y + (y * m.dsf - src.y) / src.h * dest.h, s: dest.w / src.w });
+
+// Toques: un dedo que baja y un anillo (para que se entienda qué se tocó)
+window.TAPS = [];
+function taps(clip, tc, src, sceneT0, clipStart, speed) {
+  const m = metas[clip];
+  for (const c of m.clicks) {
+    const press = c.t + 0.3; // el clic real llega 0,3 s después de marcarlo
+    const st = sceneT0 + (press - clipStart) / speed;
+    const end = SCENES.find((x) => x.t0 === sceneT0).t1;
+    if (!TAPS.includes(st) && st >= sceneT0 && st < end) TAPS.push(st);
+    const k = (tc - c.t) / 0.85;
+    if (k < 0 || k > 1) continue;
+    const p = toScreen(m, src, c.x, c.y);
+    const kp = (tc - press) / 0.5;
+    const down = tc < press ? easeOut((tc - c.t) / 0.3) : 1 - clamp(kp * 1.5);
+    g.save();
+    g.fillStyle = `rgba(255,255,255,${0.55 * down})`; g.strokeStyle = `rgba(255,102,170,${0.9 * down})`; g.lineWidth = 5;
+    g.beginPath(); g.arc(p.x, p.y, 34 - 8 * (tc < press ? easeOut((tc - c.t) / 0.3) : 1), 0, Math.PI * 2); g.fill(); g.stroke();
+    if (kp > 0 && kp < 1) { g.strokeStyle = `rgba(255,102,170,${1 - kp})`; g.lineWidth = 6; g.beginPath(); g.arc(p.x, p.y, 30 + kp * 90, 0, Math.PI * 2); g.stroke(); }
+    g.restore();
+  }
+}
+
+// Entrada/salida de cada escena: la tarjeta crece un poco y hay un destello en el corte
+function enter(tl) { return { alpha: clamp(tl / 0.18), scale: lerp(0.92, 1, easeOut(tl / 0.35)) }; }
+function flash(tl, strength = 0.5) { const a = (1 - clamp(tl / 0.22)) * strength; if (a > 0) { g.fillStyle = `rgba(255,220,240,${a})`; g.fillRect(0, 0, W, H); } }
+
+function drawLogo(cx, cy, size, { alpha = 1, rot = 0 } = {}) {
+  if (!logo) return;
+  g.save(); g.globalAlpha = alpha; g.translate(cx, cy); g.rotate(rot);
+  g.shadowColor = 'rgba(255,102,170,.6)'; g.shadowBlur = size * 0.35;
+  g.drawImage(logo, -size / 2, -size / 2, size, size); g.restore();
+}
+function wordmark(cx, cy, size, alpha = 1) {
+  g.save(); g.globalAlpha = alpha; g.font = FONT(900, size); g.textBaseline = 'middle';
+  const a = g.measureText('osu!').width, b = g.measureText('coach').width, x = cx - (a + b) / 2;
+  g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 20;
+  g.fillStyle = '#fff'; g.fillText('osu!', x, cy); g.fillStyle = PINK; g.fillText('coach', x + a, cy); g.restore();
+}
+
+// ---------- escenas ----------
+const SC = Object.fromEntries(SCENES.map((s) => [s.id, s]));
+const draw = {
+  async hook(tl, d) {
+    // fondo: el visor en el momento del error, oscuro y desenfocado
+    const m = metas.viewer;
+    const stage = px(m, m.rects['.viewer .stage']);
+    const sh = stage.h * 0.96, sw = Math.min(stage.w, sh * W / H); // solo el escenario, sin la barra de la página
+    const src = { x: stage.x + (stage.w - sw) / 2, y: stage.y + stage.h * 0.02, w: sw, h: sw * H / W };
+    const im = await img(clipFrame('viewer', 3.5 + tl * 0.7));
+    g.fillStyle = BG; g.fillRect(0, 0, W, H);
+    if (im) {
+      g.save(); g.filter = 'blur(3px) saturate(1.2)';
+      const z = 1.08 + tl * 0.03; g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-W / 2, -H / 2);
+      g.drawImage(im, src.x, src.y, src.w, src.h, 0, 0, W, H); g.restore();
+    }
+    g.fillStyle = 'rgba(19,17,24,.62)'; g.fillRect(0, 0, W, H);
+    const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.2, W / 2, H / 2, Math.max(W, H) * 0.75);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.7)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+    // palabras
+    const rows = V ? [[0, 1], [2], [3, 4]] : [[0, 1], [2], [3, 4]];
+    const sizes = V ? [104, 190, 104] : [92, 170, 92];
+    const ys = V ? [H / 2 - 250, H / 2, H / 2 + 250] : [H / 2 - 210, H / 2, H / 2 + 210];
+    rows.forEach((row, ri) => {
+      g.font = FONT(900, sizes[ri]);
+      const parts = row.map((i) => HOOK_WORDS[i]);
+      const sp = sizes[ri] * 0.3;
+      const total = parts.reduce((s, p) => s + g.measureText(p.text).width, 0) + sp * (parts.length - 1);
+      let x = W / 2 - total / 2;
+      for (const p of parts) {
+        const ww = g.measureText(p.text).width;
+        const a = clamp((tl - p.t) / 0.22);
+        if (a > 0) {
+          g.save();
+          let s = back(a);
+          let dx = 0, dy = 0;
+          if (p.big) { const sh = Math.max(0, 1 - (tl - p.t) / 0.6); dx = Math.sin(tl * 90) * 14 * sh; dy = Math.cos(tl * 70) * 8 * sh; s *= 1 + 0.04 * Math.sin(tl * 9); }
+          g.translate(x + ww / 2 + dx, ys[ri] + dy + (1 - easeOut(a)) * 50); g.scale(s, s);
+          g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = clamp(a * 3);
+          if (p.big) { // efecto de "error": copias corridas en rojo y celeste
+            g.globalAlpha = 0.7; g.fillStyle = '#66ccff'; g.fillText(p.text, -8, 0); g.fillStyle = RED; g.fillText(p.text, 8, 0); g.globalAlpha = 1;
+            g.shadowColor = 'rgba(255,85,102,.8)'; g.shadowBlur = 50; g.fillStyle = PINK;
+          } else { g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 20; g.fillStyle = '#fff'; }
+          g.fillText(p.text, 0, 0);
+          g.restore();
+        }
+        x += ww + sp;
+      }
+    });
+    // una X de "miss" que aparece con MISSING
+    const mk = (tl - 1.05) / 0.3;
+    if (mk > 0) {
+      const a = clamp(mk), cx = W / 2 + (V ? 400 : 560), cy = ys[1] - (V ? 175 : 140), r = 46 * back(a);
+      g.save(); g.globalAlpha = clamp(a * 2) * (1 - clamp((tl - 3.2) / 0.3)); g.strokeStyle = RED; g.lineWidth = 16; g.lineCap = 'round';
+      g.shadowColor = RED; g.shadowBlur = 30; g.beginPath(); g.moveTo(cx - r, cy - r); g.lineTo(cx + r, cy + r); g.moveTo(cx + r, cy - r); g.lineTo(cx - r, cy + r); g.stroke(); g.restore();
+    }
+    // salida: zoom hacia el centro
+    const out = clamp((tl - (d - 0.25)) / 0.25);
+    if (out > 0) { g.fillStyle = `rgba(255,102,170,${out * 0.9})`; g.fillRect(0, 0, W, H); }
+  },
+
+  async logo(tl, d) {
+    background(tl + 10, 1.3);
+    flash(tl, 0.9);
+    const a = clamp(tl / 0.35);
+    // anillo que explota desde el logo
+    for (let i = 0; i < 2; i++) {
+      const k = clamp((tl - i * 0.12) / 0.9);
+      if (k > 0 && k < 1) { g.strokeStyle = `rgba(255,102,170,${1 - k})`; g.lineWidth = 10 * (1 - k) + 2; g.beginPath(); g.arc(W / 2, H / 2 - (V ? 120 : 90), 150 + k * (V ? 520 : 460), 0, Math.PI * 2); g.stroke(); }
+    }
+    const ls = (V ? 330 : 280) * back(a);
+    drawLogo(W / 2, H / 2 - (V ? 120 : 90), ls, { alpha: clamp(a * 2), rot: (1 - easeOut(a)) * -0.6 });
+    const b = clamp((tl - 0.18) / 0.35);
+    wordmark(W / 2, H / 2 + (V ? 150 : 140) + (1 - easeOut(b)) * 40, V ? 150 : 130, b);
+    const c = clamp((tl - 0.55) / 0.35);
+    smallText('finds out why.', W / 2, H / 2 + (V ? 290 : 255) + (1 - easeOut(c)) * 30, { size: V ? 64 : 56, color: TEXT, weight: 800, alpha: c });
+    const out = clamp((tl - (d - 0.15)) / 0.15);
+    if (out > 0) { g.fillStyle = `rgba(19,17,24,${out})`; g.fillRect(0, 0, W, H); }
+  },
+
+  async drop(tl, d) {
+    background(tl + 20);
+    const m = metas.drop, cs = 0.35;
+    const tc = cs + tl;
+    const src = fit(m, { x: 0, y: 0, w: m.w * m.dsf, h: m.h * m.dsf * 0.85 }, CARD.w / CARD.h);
+    const e = enter(tl);
+    await card('drop', tc, src, e);
+    // un archivo .osr que vuela hasta la zona de soltar
+    const dz = m.rects['.drop'] || m.rects['#a-start'];
+    const target = toScreen(m, src, dz.x + dz.w / 2, dz.y + dz.h / 2);
+    const fly = (tl - 0.15) / 0.85; // llega en tl = 1.0, la página lo recibe en tl ≈ 1.05
+    if (fly > 0 && tl < 1.45) {
+      const k = easeInOut(fly);
+      const sx = V ? W + 120 : W + 150, sy = V ? H - 200 : H - 100;
+      const x = lerp(sx, target.x, k), y = lerp(sy, target.y, k) - Math.sin(k * Math.PI) * 220;
+      const drop = clamp((tl - 1.0) / 0.4);
+      const s = (V ? 1.25 : 1.05) * (1 - 0.6 * drop);
+      g.save(); g.globalAlpha = 1 - drop; g.translate(x, y); g.rotate((1 - k) * 0.5); g.scale(s, s);
+      g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 30;
+      g.fillStyle = '#fff'; rr(-80, -100, 160, 200, 18); g.fill(); g.shadowBlur = 0;
+      g.fillStyle = PINK; rr(-80, 30, 160, 70, { lowerLeft: 18, lowerRight: 18 }); g.fill();
+      g.fillStyle = '#fff'; g.font = FONT(900, 40); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('.osr', 0, 66);
+      drawLogo(0, -30, 90);
+      g.restore();
+      if (drop > 0) { g.strokeStyle = `rgba(255,102,170,${1 - drop})`; g.lineWidth = 8; g.beginPath(); g.arc(target.x, target.y, 60 + drop * 200, 0, Math.PI * 2); g.stroke(); }
+    }
+    caption(['Drop your *replay*'], tl, { delay: 0.05 });
+    smallText('works with stable & lazer replays', W / 2, CAP.y + (V ? 105 : 62), { size: V ? 38 : 30, alpha: clamp((tl - 0.5) / 0.3) });
+    flash(tl, 0.35);
+  },
+
+  async viewer(tl, d) {
+    background(tl + 30);
+    const m = metas.viewer, cs = 1.0, tc = cs + tl;
+    const stage = px(m, m.rects['.viewer .stage']), ctr = px(m, m.rects['.controls']);
+    const all = { x: stage.x, y: stage.y, w: stage.w, h: V ? ctr.y + ctr.h * 0.45 - stage.y : stage.h };
+    const base = fit(m, all, CARD.w / CARD.h, V ? 10 : 0);
+    // pequeño zoom al escenario justo cuando llega el error (≈ 4,3 s de la grabación)
+    const zk = easeInOut((tc - 3.6) / 0.5) * (1 - easeInOut((tc - 5.3) / 0.5));
+    const zoom = fit(m, { x: stage.x + stage.w * 0.08, y: stage.y + stage.h * 0.05, w: stage.w * 0.84, h: stage.h * 0.9 }, CARD.w / CARD.h);
+    const src = lerpRect(base, V ? lerpRect(base, zoom, 0.35) : zoom, zk * (V ? 1 : 0.5));
+    const e = enter(tl);
+    await card('viewer', tc, src, e);
+    taps('viewer', tc, src, SC.viewer.t0, cs, 1);
+    // cartel del error, con el texto que da la página
+    const ma = (tc - 4.35) / 0.3;
+    if (ma > 0 && tc < 6.0) {
+      const a = clamp(ma), out = clamp((tc - 5.7) / 0.3);
+      const y = CARD.y + (V ? 175 : 70);
+      pill('MISS', W / 2 - (V ? 255 : 300), y, { size: V ? 44 : 40, bg: RED, scale: back(a), alpha: (1 - out) });
+      pill('on time, but 5 px outside the circle', W / 2 + (V ? 85 : 80), y, { size: V ? 30 : 30, bg: 'rgba(33,29,41,.95)', color: TEXT, scale: back(clamp(ma - 0.3)), alpha: (1 - out) * clamp(ma * 2 - 0.5) });
+    }
+    caption(['Rewatch every *mistake*', 'in slow motion'], tl, { delay: 0.05 });
+    flash(tl, 0.35);
+  },
+
+  async findings(tl, d) {
+    background(tl + 40);
+    const m = metas.findings, cs = 0.25, tc = cs + tl;
+    const src = fit(m, { x: 0, y: 0, w: m.w * m.dsf, h: m.h * m.dsf * 0.85 }, CARD.w / CARD.h);
+    const e = enter(tl);
+    await card('findings', tc, src, e);
+    // resaltar la tarjeta "You get tired in streams" y sacar el dato grande
+    const fr = m.rectsEnd['.finding.alta'];
+    const k = (tl - 2.0) / 0.4;
+    if (k > 0) {
+      const p1 = toScreen(m, src, fr.x, fr.y), p2 = toScreen(m, src, fr.x + fr.w, fr.y + fr.h);
+      const a = clamp(k);
+      g.save(); g.globalAlpha = a; g.strokeStyle = PINK; g.lineWidth = 7; g.shadowColor = PINK; g.shadowBlur = 30;
+      rr(p1.x - 10, p1.y - 10, p2.x - p1.x + 20, p2.y - p1.y + 20, 22); g.stroke(); g.restore();
+      // atenuar el resto
+      g.save(); g.globalAlpha = 0.55 * a; g.fillStyle = BG;
+      g.beginPath(); g.roundRect(CARD.x, CARD.y, CARD.w, CARD.h, 36); g.roundRect(p1.x - 10, p1.y - 10, p2.x - p1.x + 20, p2.y - p1.y + 20, 22); g.fill('evenodd'); g.restore();
+      // el dato
+      const s = clamp((tl - 2.35) / 0.35);
+      if (s > 0) {
+        const cx = W / 2, cy = V ? p2.y + 330 : (CARD.y + CARD.h) - 210;
+        const bw = V ? 860 : 900, bh = V ? 400 : 290;
+        g.save(); g.translate(cx, cy); g.scale(back(s), back(s)); g.globalAlpha = clamp(s * 2);
+        g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 50; g.fillStyle = '#211d29'; rr(-bw / 2, -bh / 2, bw, bh, 32); g.fill();
+        g.shadowBlur = 0; g.strokeStyle = PINK; g.lineWidth = 4; rr(-bw / 2, -bh / 2, bw, bh, 32); g.stroke();
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        const big = V ? 130 : 104, row = V ? -60 : -40;
+        g.font = FONT(900, big); g.fillStyle = RED; g.fillText('26%', -bw * 0.22, row);
+        g.fillStyle = '#4c4560'; g.font = FONT(900, big * 0.45); g.fillText('vs', 0, row + 8);
+        g.font = FONT(900, big); g.fillStyle = '#88dd55'; g.fillText('4%', bw * 0.22, row);
+        g.font = FONT(800, V ? 30 : 26); g.fillStyle = MUTED;
+        g.fillText('2nd half', -bw * 0.22, row + big * 0.66); g.fillText('1st half', bw * 0.22, row + big * 0.66);
+        g.font = FONT(900, V ? 44 : 40); g.fillStyle = '#fff'; g.fillText('→ you get tired in long streams', 0, bh / 2 - (V ? 70 : 52));
+        g.restore();
+      }
+    }
+    caption(['It tells you *why*'], tl, { delay: 0.05 });
+    smallText('and what to practice', W / 2, CAP.y + (V ? 105 : 62), { size: V ? 38 : 30, alpha: clamp((tl - 0.5) / 0.3) });
+    flash(tl, 0.35);
+  },
+
+  async maps(tl, d) {
+    background(tl + 50);
+    const m = metas.maps, cs = 0.25, tc = cs + tl;
+    const src = fit(m, { x: 0, y: 0, w: m.w * m.dsf, h: m.h * m.dsf * 0.85 }, CARD.w / CARD.h);
+    await card('maps', tc, src, enter(tl));
+    taps('maps', tc, src, SC.maps.t0, cs, 1);
+    caption(['Maps picked for', '*your* weak spots'], tl, { delay: 0.05 });
+    flash(tl, 0.35);
+  },
+
+  async live(tl, d) {
+    background(tl + 55);
+    const m = metas.live, cs = 0.2, sp = 0.92, tc = cs + tl * sp;
+    // más abajo, para que entre el aviso que aparece abajo a la derecha
+    const full = fit(m, { x: 0, y: V ? m.h * m.dsf * 0.15 : 0, w: m.w * m.dsf, h: m.h * m.dsf * 0.85 }, CARD.w / CARD.h);
+    // en 16:9 el aviso queda chico: zoom hacia la esquina de abajo a la derecha mientras está
+    const zoom = fit(m, px(m, { x: 640, y: 330, w: 640, h: 390 }), CARD.w / CARD.h);
+    const zk = V ? 0 : easeInOut((tl - 0.45) / 0.5) * (1 - easeInOut((tl - 3.0) / 0.5));
+    const src = lerpRect(full, zoom, zk);
+    await card('live', tc, src, enter(tl));
+    taps('live', tc, src, SC.live.t0, cs, sp);
+    caption(['Just finished a map?', 'See what you *missed*'], tl, { delay: 0.05 });
+    const a = clamp((tl - 0.6) / 0.3);
+    pill('⚡ pops up instantly · Windows app', W / 2, CARD.y + (V ? 70 : 60), { size: V ? 34 : 30, bg: PINK, scale: back(a), alpha: clamp(a * 2) * (1 - clamp((tl - 5.2) / 0.3)) });
+    flash(tl, 0.35);
+  },
+
+  async similar(tl, d) {
+    background(tl + 60);
+    const m = metas.similar, cs = 0.3, sp = 1.55, tc = cs + tl * sp;
+    const src = fit(m, { x: 0, y: 0, w: m.w * m.dsf, h: m.h * m.dsf * 0.85 }, CARD.w / CARD.h);
+    await card('similar', tc, src, enter(tl));
+    taps('similar', tc, src, SC.similar.t0, cs, sp);
+    caption(['Find *similar* maps'], tl, { delay: 0.05 });
+    smallText('and filter by anything', W / 2, CAP.y + (V ? 105 : 62), { size: V ? 38 : 30, alpha: clamp((tl - 0.5) / 0.3) });
+    flash(tl, 0.35);
+  },
+
+  async pack(tl, d) {
+    background(tl + 70);
+    const cut = 2.35; // del pack al link abierto
+    if (tl < cut) {
+      const m = metas.pack, cs = 0.75, tc = cs + tl;
+      // un poco más abajo, para que entre el aviso de 'link copiado'
+      const src = fit(m, { x: 0, y: V ? m.h * m.dsf * 0.15 : 0, w: m.w * m.dsf, h: m.h * m.dsf * 0.85 }, CARD.w / CARD.h);
+      await card('pack', tc, src, enter(tl));
+      taps('pack', tc, src, SC.pack.t0, cs, 1);
+    } else {
+      const m = metas.shared, tc = 0.4 + (tl - cut);
+      const src = fit(m, { x: 0, y: 0, w: m.w * m.dsf, h: m.h * m.dsf * 0.85 }, CARD.w / CARD.h);
+      const e = enter((tl - cut) * 1.5);
+      await card('shared', tc, src, e);
+      const a = clamp((tl - cut - 0.15) / 0.3);
+      pill('🔗 your friend opens the link', W / 2, CARD.y + (V ? 70 : 60), { size: V ? 36 : 32, bg: PINK, scale: back(a), alpha: clamp(a * 2) });
+      flash(tl - cut, 0.25);
+    }
+    caption(['Share your map pack', 'with *one link*'], tl, { delay: 0.05 });
+    flash(tl, 0.35);
+  },
+
+  async outro(tl, d) {
+    background(tl + 80, 1.2);
+    flash(tl, 0.8);
+    const cy = V ? H / 2 - 330 : H / 2 - 250;
+    const a = clamp(tl / 0.35);
+    drawLogo(W / 2, cy, (V ? 260 : 210) * back(a), { alpha: clamp(a * 2) });
+    const b = clamp((tl - 0.15) / 0.35);
+    wordmark(W / 2, cy + (V ? 230 : 180) + (1 - easeOut(b)) * 30, V ? 130 : 110, b);
+    const c = clamp((tl - 0.45) / 0.35);
+    pill(SITE, W / 2, cy + (V ? 400 : 320), { size: V ? 46 : 44, bg: PINK, scale: back(c), alpha: clamp(c * 2), padX: 40, padY: 24 });
+    const e = clamp((tl - 0.75) / 0.35);
+    smallText('Free  ·  web + Windows app', W / 2, cy + (V ? 525 : 430) + (1 - easeOut(e)) * 20, { size: V ? 50 : 44, color: TEXT, weight: 900, alpha: e });
+    const f = clamp((tl - 1.05) / 0.35);
+    if (f > 0) {
+      g.save(); g.globalAlpha = f; g.font = FONT(800, V ? 44 : 40); g.textAlign = 'center'; g.textBaseline = 'middle';
+      const t1 = 'made by ', t2 = 'GoldPicuso'; const w1 = g.measureText(t1).width, w2 = g.measureText(t2).width; const x = W / 2 - (w1 + w2) / 2;
+      g.textAlign = 'left'; g.fillStyle = MUTED; g.fillText(t1, x, cy + (V ? 620 : 510)); g.font = FONT(900, V ? 44 : 40); g.fillStyle = PINK; g.fillText(t2, x + w1, cy + (V ? 620 : 510));
+      g.restore();
+    }
+    smallText('Discord: discord.gg/uyg6uNgh8z', W / 2, cy + (V ? 700 : 570), { size: V ? 34 : 30, color: MUTED, weight: 800, alpha: clamp((tl - 1.3) / 0.35) });
+    smallText('fan-made project · not affiliated with osu! or ppy', W / 2, H - (V ? 210 : 50), { size: V ? 28 : 24, color: '#6d6680', weight: 700, alpha: clamp((tl - 1.4) / 0.4) });
+    // fundido final
+    const end = clamp((tl - (d - 0.5)) / 0.5);
+    if (end > 0) { g.fillStyle = `rgba(19,17,24,${end * 0.6})`; g.fillRect(0, 0, W, H); }
+  },
+};
+
+window.DURATION = DURATION;
+window.renderAt = async (t) => {
+  const s = SCENES.find((x) => t >= x.t0 && t < x.t1) || SCENES.at(-1);
+  const tl = t - s.t0, d = s.t1 - s.t0 + (s === SCENES.at(-1) ? DURATION - s.t1 : 0);
+  await draw[s.id](tl, d);
+};
+
+await document.fonts.load(FONT(900, 50)); await document.fonts.load(FONT(800, 50)); await document.fonts.ready;
+logo = await new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = '../web/logo.svg'; });
+window.READY = true;
+if (new URLSearchParams(location.search).get('play')) {
+  const t0 = performance.now(); const tick = async () => { await window.renderAt(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(tick); }; tick();
+} else await window.renderAt(Number(new URLSearchParams(location.search).get('t') || 0));
+</script>
+</body>
+</html>

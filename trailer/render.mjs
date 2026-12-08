@@ -1,0 +1,66 @@
+// Renderiza el trailer: abre comp.html sin ventana, saca cada cuadro y lo pasa a ffmpeg; después suma la música.
+// Uso: node render.mjs v           → osu-coach-trailer-vertical.mp4  (1080x1920, TikTok)
+//      node render.mjs h           → osu-coach-trailer-16x9.mp4          (1920x1080, Reddit/Discord/GitHub)
+//      node render.mjs v stills 1.2 5 9.8   → shots/still-v-<t>.jpg (cuadros sueltos para revisar)
+import { chromium } from 'playwright-core';
+import { createServer } from 'node:http';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { spawn, execFileSync } from 'node:child_process';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const O = process.argv[2] || 'v';
+const MODE = process.argv[3] || 'video';
+const FPS = 30;
+const [W, H] = O === 'v' ? [1080, 1920] : [1920, 1080];
+const ROOT = fileURLToPath(new URL('..', import.meta.url)); // carpeta del proyecto (para ../web/logo.svg)
+const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.png': 'image/png' };
+
+const server = createServer(async (req, res) => {
+  const p = normalize(join(ROOT, decodeURIComponent(req.url.split('?')[0])));
+  if (!p.startsWith(normalize(ROOT))) { res.writeHead(403).end(); return; }
+  let body; try { body = await readFile(p); } catch { res.writeHead(404).end(); return; }
+  res.writeHead(200, { 'content-type': types[extname(p)] || 'application/octet-stream' }).end(body);
+}).listen(0);
+const port = server.address().port;
+
+const browser = await chromium.launch({ executablePath: CHROME });
+const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
+page.on('pageerror', (e) => console.error('error en comp.html:', e.message));
+await page.goto(`http://localhost:${port}/trailer/comp.html?o=${O}&t=0`);
+await page.waitForFunction(() => window.READY === true, null, { timeout: 60000 });
+const DURATION = await page.evaluate(() => window.DURATION);
+await mkdir('out', { recursive: true }); await mkdir('shots', { recursive: true });
+
+if (MODE === 'stills') {
+  for (const t of process.argv.slice(4).map(Number)) {
+    await page.evaluate((t) => window.renderAt(t), t);
+    await page.screenshot({ path: `shots/still-${O}-${t}.jpg`, type: 'jpeg', quality: 90 });
+  }
+} else {
+  const silent = `out/_video-${O}.mp4`;
+  const ff = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
+    '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', silent], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const n = Math.round(DURATION * FPS);
+  const t0 = Date.now();
+  for (let i = 0; i < n; i++) {
+    await page.evaluate((t) => window.renderAt(t), i / FPS);
+    const buf = await page.screenshot({ type: 'jpeg', quality: 95 });
+    if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r));
+    if (i % 150 === 0) console.log(`cuadro ${i}/${n} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+  }
+  ff.stdin.end();
+  await new Promise((r) => ff.on('close', r));
+  // toques para la música
+  const taps = await page.evaluate(() => [...new Set(window.TAPS)].sort((a, b) => a - b));
+  await writeFile(`rec/${O}/taps.json`, JSON.stringify(taps));
+  execFileSync('node', ['music.mjs', O], { stdio: 'inherit' });
+  const final = `osu-coach-trailer-${O === 'v' ? 'vertical' : '16x9'}.mp4`;
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', silent, '-i', `out/music-${O}.wav`,
+    '-filter:a', 'loudnorm=I=-14:TP=-1.5:LRA=9,afade=t=out:st=' + (DURATION - 0.8).toFixed(2) + ':d=0.8',
+    '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest', '-movflags', '+faststart', final], { stdio: 'inherit' });
+  console.log(`listo: ${final}`);
+}
+await browser.close();
+server.close();
