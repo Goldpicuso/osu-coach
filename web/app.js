@@ -226,9 +226,7 @@
       viewer.audio = bm.audio ? (bm.audio.startsWith('/') ? API + bm.audio : bm.audio) : null;
       if (!analysis.map.setId && bm.setId) analysis.map.setId = bm.setId;
       const db = await loadDb();
-      const sections = L.recommend(db.recDb, L.collectWeaknesses([analysis]), L.playerLevel(analysis), {
-        perFocus: 4, exclude: new Set([analysis.md5]), owned: db.owned, pct: db.pct,
-      });
+      const sections = recs(db, L.collectWeaknesses([analysis]), L.playerLevel(analysis), [analysis.md5]);
       renderAnalysis({ analysis, viewer, sections });
     } catch (e) {
       out.innerHTML = `<div class="error">${t('No pude analizar este replay: {x}', { x: esc(e.message) })}</div><p style="text-align:center"><button class="btn" id="aBack">${t('← Abrir otro')}</button></p>`;
@@ -265,7 +263,7 @@
       return;
     }
     const all = e.target.closest('[data-packall]');
-    if (all) { addToPack(all.dataset.packall.split(',').map((k) => cardMaps.get(k))); all.textContent = t('✓ agregados al pack'); }
+    if (all) { addToPack($$('.map[data-md5]', all.closest('.focus')).map((c) => cardMaps.get(c.dataset.md5))); all.textContent = t('✓ agregados al pack'); }
   });
 
   function renderPack() {
@@ -419,7 +417,8 @@
     return year ? `<span class="tag ranked">${st === 'approved' ? 'APPROVED' : 'RANKED'} ${year}</span>` : '';
   }
 
-  function mapCard(m, { score, label = t('encaja'), ppKey = 'nm' } = {}) {
+  // fb: botones "ya lo jugué / muy difícil / muy fácil" (solo en las recomendaciones)
+  function mapCard(m, { score, label = t('encaja'), ppKey = 'nm', fb = false } = {}) {
     const set = m.setId, id = m.beatmapId;
     if (m.md5) cardMaps.set(m.md5, m);
     return `
@@ -445,6 +444,11 @@
         <button data-similar="${m.md5 ?? ''}">${t('parecidos')}</button>
         ${set && m.md5 ? `<button data-pack="${m.md5}">${packHas(m) ? t('✓ en el pack') : t('+ pack')}</button>` : ''}
       </div>
+      ${fb && m.md5 ? `<div class="fb">
+        <button data-fb="played" title="${t('No me lo recomiendes más')}">${t('ya lo jugué')}</button>
+        <button data-fb="hard" title="${t('Recomendame mapas un poco más fáciles')}">${t('muy difícil')}</button>
+        <button data-fb="easy" title="${t('Recomendame mapas un poco más difíciles')}">${t('muy fácil')}</button>
+      </div>` : ''}
     </div>`;
   }
 
@@ -599,17 +603,75 @@
       <h3>${esc(tr(f.tr?.title ?? f.title))}</h3><p>${esc(tr(f.tr?.detail ?? f.detail))}</p>${f.tip ? `<div class="tip">→ ${esc(tr(f.tr?.tip ?? f.tip))}</div>` : ''}
     </div>`;
 
+  // ---------- qué te pareció cada mapa recomendado (se guarda en este navegador) ----------
+  // md5 -> { k: 'played' | 'hard' | 'easy', s: estrellas del mapa, d: fecha }
+  const FB_KEY = 'osu-coach-feedback';
+  let feedback = {};
+  try { feedback = JSON.parse(localStorage.getItem(FB_KEY) || '{}') || {}; } catch { feedback = {}; }
+  // "Muy difícil" / "muy fácil" corren un poco las estrellas de lo que se recomienda (los últimos 20 cuentan).
+  function starNudge() {
+    const last = Object.values(feedback).filter((f) => f.k !== 'played').sort((a, b) => b.d - a.d).slice(0, 20);
+    const n = last.reduce((s, f) => s + (f.k === 'easy' ? 0.12 : -0.12), 0);
+    return Math.max(-0.8, Math.min(0.8, n));
+  }
+  const recBlocks = []; // cada lista de recomendaciones en pantalla: { db, level, exclude, sections }
+  // Igual que L.recommend, pero sacando los mapas que ya marcaste y con las estrellas corridas por tu feedback.
+  function recs(db, weak, level, exclude) {
+    const ex = new Set([...exclude, ...Object.keys(feedback)]);
+    const sections = L.recommend(db.recDb, weak, { ...level, stars: level.stars + starNudge() }, { perFocus: 4, exclude: ex, owned: db.owned, pct: db.pct });
+    const block = { db, level, exclude, sections }, nudge = starNudge();
+    for (const s of sections) { s.block = block; s.nudge = nudge; }
+    return sections;
+  }
+  const targetText = (s) => t('apuntá a ★{s} · ~{b} BPM', { s: f1(s.target.stars), b: Math.round(s.target.bpm) }) + (s.weakness.count > 1 ? t(' · te pasó en {n} replays', { n: s.weakness.count }) : '');
+  const recCard = (x) => mapCard({ ...x.map, owned: x.owned }, { score: x.fit * 100, fb: true });
+
   function recSections(sections, title, sub) {
     if (!sections.length) return '';
+    const bi = recBlocks.push(sections[0].block) - 1;
     return `<section><h2>${title} <small>${sub}</small></h2>
-      ${sections.map((s) => `
-        <div class="focus">
-          <div class="focus-h"><h3>${esc(t(s.label))}</h3><span class="target">${t('apuntá a ★{s} · ~{b} BPM', { s: f1(s.target.stars), b: Math.round(s.target.bpm) })}${s.weakness.count > 1 ? t(' · te pasó en {n} replays', { n: s.weakness.count }) : ''}</span>
-            ${s.maps.length ? `<button class="btn" style="margin-left:auto;padding:5px 10px;font-size:13px" data-packall="${s.maps.map((x) => x.map.md5).join(',')}">${t('+ agregar todos al pack')}</button>` : ''}</div>
-          ${s.maps.length ? `<div class="maps">${s.maps.map((x) => mapCard({ ...x.map, owned: x.owned }, { score: x.fit * 100 })).join('')}</div>` : `<div class="empty">${t('Todavía no hay mapas que encajen (la base sigue descargándose).')}</div>`}
+      ${sections.map((s, si) => `
+        <div class="focus" data-rec="${bi}:${si}">
+          <div class="focus-h"><h3>${esc(t(s.label))}</h3><span class="target">${targetText(s)}</span>
+            ${s.maps.length ? `<button class="btn" style="margin-left:auto;padding:5px 10px;font-size:13px" data-packall>${t('+ agregar todos al pack')}</button>` : ''}</div>
+          ${s.maps.length ? `<div class="maps">${s.maps.map(recCard).join('')}</div>
+            <div class="more"><button class="btn" data-more>${t('Mostrar más')}</button></div>` : `<div class="empty">${t('Todavía no hay mapas que encajen (la base sigue descargándose).')}</div>`}
         </div>`).join('')}
     </section>`;
   }
+  // Busca n mapas más para una sección, sin repetir los que ya están en pantalla en esa lista.
+  function moreFor(focusEl, n) {
+    const [bi, si] = focusEl.dataset.rec.split(':').map(Number);
+    const block = recBlocks[bi], s = block.sections[si];
+    const shown = $$('.focus', focusEl.closest('section')).flatMap((f) => $$('.map[data-md5]', f).map((c) => cardMaps.get(c.dataset.md5)).filter(Boolean));
+    const ex = new Set([...block.exclude, ...Object.keys(feedback), ...shown.map((m) => m.md5)]);
+    const level = { ...block.level, stars: block.level.stars + starNudge() };
+    const [r] = L.recommend(block.db.recDb, [s.weakness], level, { perFocus: n, maxFocus: 1, exclude: ex, excludeSets: new Set(shown.map((m) => m.setId ?? m.md5)), owned: block.db.owned, pct: block.db.pct });
+    const box = $('.maps', focusEl);
+    box.insertAdjacentHTML('beforeend', r.maps.map(recCard).join(''));
+    if (r.maps.length < n) { const m = $('.more', focusEl); if (m) m.innerHTML = `<span class="muted">${t('No hay más mapas que encajen.')}</span>`; }
+    return r.maps.length;
+  }
+  document.addEventListener('click', (e) => {
+    const more = e.target.closest('[data-more]');
+    if (more) { moreFor(more.closest('.focus'), 4); return; }
+    const b = e.target.closest('[data-fb]');
+    if (!b) return;
+    const card = b.closest('.map'), focusEl = b.closest('.focus'), m = cardMaps.get(card.dataset.md5);
+    feedback[card.dataset.md5] = { k: b.dataset.fb, s: m?.stars ?? null, d: Date.now() };
+    try { localStorage.setItem(FB_KEY, JSON.stringify(feedback)); } catch { /* sin lugar: igual se saca de la lista */ }
+    notify({ played: t('Listo, no te lo vuelvo a recomendar.'), hard: t('Anotado: te voy a recomendar mapas un poco más fáciles.'), easy: t('Anotado: te voy a recomendar mapas un poco más difíciles.') }[b.dataset.fb]);
+    card.remove();
+    if (!focusEl?.dataset.rec) return;
+    // Las estrellas objetivo de esa lista cambian con el feedback: se actualizan, y se trae un mapa para reemplazar el que se fue.
+    const section = focusEl.closest('section'), bi = Number(focusEl.dataset.rec.split(':')[0]), nudge = starNudge();
+    for (const f of $$('.focus[data-rec]', section)) {
+      const s = recBlocks[bi].sections[Number(f.dataset.rec.split(':')[1])];
+      s.target = { ...s.target, stars: s.target.stars - s.nudge + nudge }; s.nudge = nudge;
+      $('.target', f).textContent = targetText(s);
+    }
+    moreFor(focusEl, 1);
+  });
 
   function drawTimeline(A) {
     const W = 760, H = 150, pad = 24;
@@ -872,7 +934,7 @@
     const levels = A.map(L.playerLevel);
     const level = { stars: median(levels.map((l) => l.stars)), bpm: median(levels.map((l) => l.bpm)) };
     const db = await loadDb();
-    const sections = L.recommend(db.recDb, weak, level, { perFocus: 4, exclude: new Set(A.map((a) => a.md5)), owned: db.owned, pct: db.pct });
+    const sections = recs(db, weak, level, A.map((a) => a.md5));
     // patrones sumados
     const kinds = {};
     for (const a of A) for (const [k, g] of Object.entries(a.byKind)) {
@@ -1195,7 +1257,7 @@
     // Para cubrir lo que te falta
     const weak = gaps.slice(0, 3).map((g) => ({ id: g.focus, weight: -g.z, count: 1, findings: [{ title: g.label }] }))
       .filter((g, i, a) => a.findIndex((x) => x.id === g.id) === i);
-    const sections = L.recommend(db.recDb, weak, { stars: level.stars + 0.3, bpm: level.bpm }, { perFocus: 4, exclude: new Set(scores.map((s) => s.map.md5)), owned: db.owned, pct: db.pct });
+    const sections = recs(db, weak, { stars: level.stars + 0.3, bpm: level.bpm }, scores.map((s) => s.map.md5));
     const ppKey = dtShare > 0.5 ? 'dt' : 'nm';
 
     $('#u-result').innerHTML = `

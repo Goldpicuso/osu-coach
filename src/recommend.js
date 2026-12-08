@@ -67,8 +67,9 @@ export function collectWeaknesses(results) {
 const gauss = (x, s) => Math.exp(-(x * x) / (2 * s * s));
 
 // level: { stars, bpm }. Devuelve secciones [{ id, label, weakness, target, maps: [{ map, score }] }]
-export function recommend(db, weaknesses, level, { perFocus = 5, maxFocus = 4, exclude = new Set(), owned = new Set(), onlyOwned = false, pct = buildPercentiles(db) } = {}) {
-  const used = new Set();
+// excludeSets: sets que no hay que repetir (p. ej. los que ya están en pantalla, para "Mostrar más").
+export function recommend(db, weaknesses, level, { perFocus = 4, maxFocus = 4, exclude = new Set(), excludeSets = new Set(), owned = new Set(), onlyOwned = false, pct = buildPercentiles(db) } = {}) {
+  const used = new Set(excludeSets);
   const sections = [];
   for (const w of weaknesses.slice(0, maxFocus)) {
     const f = FOCUS[w.id];
