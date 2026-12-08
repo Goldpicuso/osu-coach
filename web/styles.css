@@ -101,6 +101,9 @@ footer #osuDir a { color: var(--muted); }
 @keyframes playIn { from { opacity: 0; transform: translateY(16px); } }
 footer .applink { margin-left: 12px; padding: 3px 10px; border-radius: 99px; background: var(--pink); color: #fff !important; }
 footer .discord { margin-left: 12px; padding: 3px 10px; border-radius: 99px; background: #5865f2; color: #fff !important; }
+/* apoyo: discreto a propósito (nada que aparezca solo ni que bloquee) */
+footer .credit a.support { margin-left: 12px; color: var(--muted); font-weight: 600; font-size: 13px; }
+footer .credit a.support:hover { color: var(--pink); }
 
 /* zona para soltar */
 .drop { margin-top: 28px; border: 2px dashed var(--line); border-radius: 20px; padding: 56px 24px; text-align: center; background: var(--panel); cursor: pointer; transition: border-color .15s, background .15s; }

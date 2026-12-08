@@ -40,6 +40,7 @@
     'Mapas parecidos <small>elegí uno o varios mapas y filtrá</small>': 'Similar maps <small>pick one or more maps and filter</small>',
     '⬇ App para Windows': '⬇ Windows app',
     'Unite al Discord': 'Join the Discord',
+    'Apoyame si gustas ☕': 'Support me if you like ☕',
     'proyecto de la comunidad, no afiliado a osu! ni a ppy · los mapas, portadas y previews son de osu! · los análisis se hacen en tu navegador':
       'community project, not affiliated with osu! or ppy · maps, covers and previews belong to osu! · analysis runs in your browser',
     'Arrastrar': 'Drag',

@@ -18,7 +18,7 @@
   // Descargas desde un espejo (osu.direct): no hace falta iniciar sesión en osu! y tiene también qualified/pending.
   const mirror = (setId) => `https://osu.direct/api/d/${setId}`;
   // Invitación al Discord del proyecto: cuando exista, poné el enlace acá y aparece el botón en el pie.
-  const DISCORD = '';
+  const DISCORD = 'https://discord.gg/uyg6uNgh8z';
   if (DISCORD) Object.assign($('#discordLink'), { href: DISCORD, hidden: false });
   // Aviso chico abajo al centro (descargas, inicio de sesión, ...)
   function notify(msg, ms = 3500) {
