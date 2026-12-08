@@ -319,6 +319,25 @@ export function analyze(score, beatmap, replayInfo = {}) {
     return k === q;
   })));
 
+  // Timing por tipo de patrón y a lo largo del tiempo (sirve sobre todo en partidas limpias, con pocos misses).
+  const tstats = (list) => {
+    const e = list.map((o) => o.hitError);
+    return { n: e.length, mean: mean(e), ur: std(e) * 10 / rate };
+  };
+  const timingByKind = {};
+  for (const k of ['salto grande', 'salto', 'burst', 'stream largo']) {
+    timingByKind[k] = { ...tstats(hits.filter((o) => o.kind === k)), rest: tstats(hits.filter((o) => o.kind !== k)) };
+  }
+  const mid = t0 + (t1 - t0) / 2;
+  const timingHalves = [tstats(hits.filter((o) => o.time < mid)), tstats(hits.filter((o) => o.time >= mid))];
+  const streamHits9 = hits.filter((o) => o.stream && o.stream.length >= 9);
+  const timingStreamHalves = [tstats(streamHits9.filter((o) => o.stream.pos < o.stream.length / 2)), tstats(streamHits9.filter((o) => o.stream.pos >= o.stream.length / 2))];
+  // 100s y 50s: en qué tipo de patrón caen y si son por tocar temprano o tarde.
+  const mehs = objs.filter((o) => o.result === 100 || o.result === 50);
+  const mehByKind = {};
+  for (const o of mehs) mehByKind[o.kind] = (mehByKind[o.kind] || 0) + 1;
+  const mehTimed = mehs.filter((o) => o.hitError !== undefined);
+
   const misses = objs.filter((o) => o.result === 0);
   const missKinds = {};
   for (const o of misses) missKinds[o.missKind] = (missKinds[o.missKind] || 0) + 1;
@@ -363,6 +382,12 @@ export function analyze(score, beatmap, replayInfo = {}) {
       unstableRate: std(errors) * 10 / rate,
       streamMeanError: mean(streamLate.map((o) => o.hitError)),
       windows,
+      byKind: timingByKind, halves: timingHalves, streamHalves: timingStreamHalves,
+    },
+    meh: {
+      total: mehs.length, byKind: mehByKind,
+      early: mehTimed.filter((o) => o.hitError < 0).length, late: mehTimed.filter((o) => o.hitError > 0).length,
+      notesByKind: Object.fromEntries(Object.entries(byKind).map(([k, g]) => [k, g.n])),
     },
     aim: { jumpSamples: along.length, overaim: mean(along) },
     byKind, byAngle, streamHalf, quarters, missKinds,
@@ -450,6 +475,77 @@ function findings(r) {
     add('stream-speed', 'media', 'Llegás tarde en los streams',
       ['En los streams largos tocás {a} ms tarde (en el resto: {b} ms). Te cuesta mantener la velocidad.', { a: t.streamMeanError.toFixed(1), b: t.meanError.toFixed(1) }],
       'Practicá streams a menor BPM con metrónomo mental: buscá tocar parejo, no rápido.');
+  }
+
+  // ---- Partidas limpias: timing por patrón, UR a lo largo del tiempo y dónde caen los 100 ----
+  // (con pocos misses lo de arriba casi no dice nada; esto sí: dónde perdés precisión)
+  const has = (id) => out.some((f) => f.id === id);
+  const KIND_ID = { 'salto grande': 'big-jumps', salto: 'jumps', burst: 'bursts', 'stream largo': 'streams' };
+  const KIND_NAME = { 'salto grande': 'los saltos grandes', salto: 'los saltos', burst: 'los bursts', 'stream largo': 'los streams largos' };
+  const ms = (v) => Math.abs(v).toFixed(1);
+
+  // Temprano / tarde en un tipo de patrón, comparado con el resto del mapa (los 2 más marcados).
+  const shifted = Object.entries(t.byKind)
+    .filter(([, g]) => g.n >= 20 && g.rest.n >= 20 && Math.abs(g.mean - g.rest.mean) >= (g.n >= 40 ? 5 : 7))
+    .sort((a, b) => Math.abs(b[1].mean - b[1].rest.mean) - Math.abs(a[1].mean - a[1].rest.mean)).slice(0, 2);
+  for (const [kind, g] of shifted) {
+    const early = g.mean < g.rest.mean, isJump = kind.startsWith('salto');
+    if (!early && kind === 'stream largo' && has('stream-speed')) continue; // ya está dicho arriba
+    add(KIND_ID[kind], Math.abs(g.mean - g.rest.mean) >= 12 ? 'media' : 'baja',
+      [early ? 'Tocás temprano en {k}' : 'Tocás tarde en {k}', { k: KIND_NAME[kind] }],
+      [early ? 'En {k} tocás {d} ms antes que en el resto del mapa (error promedio {a} ms contra {b} ms; negativo = temprano).' : 'En {k} tocás {d} ms después que en el resto del mapa (error promedio {a} ms contra {b} ms; positivo = tarde).',
+        { k: KIND_NAME[kind], d: ms(g.mean - g.rest.mean), a: g.mean.toFixed(1), b: g.rest.mean.toFixed(1) }],
+      isJump
+        ? (early ? 'Te apurás a tocar apenas llegás al círculo: guiate por el ritmo de la canción, no por la llegada del cursor.' : 'Llegás justo a los círculos: practicá saltos a menos BPM para que el cursor llegue antes que el golpe.')
+        : (early ? 'Te apurás (rushing): practicá a un BPM un poco menor contando el ritmo, buscá tocar parejo.' : 'Te quedás atrás del ritmo: practicá a un BPM un poco menor hasta que salgan a tiempo.'));
+  }
+
+  // UR más alto en un tipo de patrón (el más marcado).
+  const shaky = Object.entries(t.byKind)
+    .filter(([, g]) => g.n >= 25 && g.rest.n >= 25 && g.ur >= g.rest.ur * 1.3 && g.ur - g.rest.ur >= 25)
+    .sort((a, b) => b[1].ur / b[1].rest.ur - a[1].ur / a[1].rest.ur)[0];
+  if (shaky) {
+    const [kind, g] = shaky;
+    add(KIND_ID[kind], 'media', ['Tu timing es más irregular en {k}', { k: KIND_NAME[kind] }],
+      ['Tu UR en {k} es {a}, contra {b} en el resto del mapa (más bajo = más parejo).', { k: KIND_NAME[kind], a: g.ur.toFixed(0), b: g.rest.ur.toFixed(0) }],
+      ['Practicá {k} a un BPM un poco más bajo buscando tocar parejo, no rápido.', { k: KIND_NAME[kind] }]);
+  }
+
+  // UR que sube dentro de los streams largos (aunque no falles notas).
+  const [s1, s2] = t.streamHalves;
+  if (!has('stamina') && s1.n >= 30 && s2.n >= 30 && s2.ur >= s1.ur * 1.2 && s2.ur - s1.ur >= 20) {
+    add('stamina', 'media', 'Tu UR sube en la segunda mitad de los streams',
+      ['En la primera mitad de los streams largos tu UR es {a}; en la segunda, {b}. Las notas salen, pero cada vez menos parejas.', { a: s1.ur.toFixed(0), b: s2.ur.toFixed(0) }],
+      'Es resistencia: practicá streams largos a un BPM un poco menor hasta que el UR se mantenga.');
+  }
+
+  // UR que sube a lo largo del mapa.
+  const [h1, h2] = t.halves;
+  if (!has('endurance') && h1.n >= 60 && h2.n >= 60 && h2.ur >= h1.ur * 1.15 && h2.ur - h1.ur >= 15) {
+    add('endurance', 'baja', 'Tu timing empeora en la segunda mitad del mapa',
+      ['Tu UR es {a} en la primera mitad y {b} en la segunda.', { a: h1.ur.toFixed(0), b: h2.ur.toFixed(0) }],
+      'Puede ser cansancio, concentración o que la segunda mitad sea más difícil: jugar mapas más largos ayuda.');
+  }
+
+  // Dónde caen los 100/50: un tipo de patrón con muchos más de los que le tocarían.
+  const mh = r.meh, totalNotes = Object.values(mh.notesByKind).reduce((a, b) => a + b, 0);
+  if (mh.total >= 5) {
+    const conc = Object.entries(mh.byKind).filter(([k]) => KIND_ID[k] && !has(KIND_ID[k]))
+      .map(([k, n]) => ({ k, n, share: n / mh.total, notes: (mh.notesByKind[k] || 0) / Math.max(1, totalNotes) }))
+      .filter((x) => x.n >= 3 && x.share >= 0.4 && x.share >= x.notes * 2).sort((a, b) => b.share - a.share)[0];
+    if (conc) {
+      add(KIND_ID[conc.k], 'media', ['Muchos de tus 100 están en {k}', { k: KIND_NAME[conc.k] }],
+        ['{a} de tus {n} 100/50 fueron en {k}, que son solo el {p}% de las notas del mapa.', { a: conc.n, n: mh.total, k: KIND_NAME[conc.k], p: Math.round(conc.notes * 100) }],
+        ['Para subir la precisión, el lugar donde más rinde practicar es {k}.', { k: KIND_NAME[conc.k] }]);
+    }
+    // ¿Los 100 son por tocar temprano o tarde?
+    const timed = mh.early + mh.late;
+    if (!has('offset') && timed >= 6 && Math.max(mh.early, mh.late) / timed >= 0.7) {
+      const early = mh.early > mh.late;
+      add('timing-100', 'baja', early ? 'Tus 100 son casi todos por tocar temprano' : 'Tus 100 son casi todos por tocar tarde',
+        [early ? '{a} de tus {n} 100/50 fueron por tocar antes de tiempo.' : '{a} de tus {n} 100/50 fueron por tocar después de tiempo.', { a: Math.max(mh.early, mh.late), n: timed }],
+        early ? 'Esperá un poquito más el golpe, sobre todo en las partes que te emocionan.' : 'Anticipá un poquito el golpe; si te pasa en todos los mapas, probá ajustar el offset.');
+    }
   }
 
   const sliders = r.objects.filter((o) => o.slider).length;
