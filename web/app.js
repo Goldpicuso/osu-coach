@@ -1,4 +1,4 @@
-// osu!coach — interfaz. Todo el análisis corre en el navegador (lib.js); el servidor local solo
+// osu!sensei — interfaz. Todo el análisis corre en el navegador (lib.js); el servidor local solo
 // entrega archivos que el navegador no puede leer por su cuenta (mapas, música, tus replays, base ranked).
 (function () {
   const L = window.CoachLib;
@@ -18,7 +18,7 @@
   // Descargas desde un espejo (osu.direct): no hace falta iniciar sesión en osu! y tiene también qualified/pending.
   const mirror = (setId) => `https://osu.direct/api/d/${setId}`;
   // Invitación al Discord del proyecto: cuando exista, poné el enlace acá y aparece el botón en el pie.
-  const DISCORD = 'https://discord.gg/uyg6uNgh8z';
+  const DISCORD = 'https://discord.gg/hcRPJT7tSR';
   if (DISCORD) Object.assign($('#discordLink'), { href: DISCORD, hidden: false });
   // Aviso chico abajo al centro (descargas, inicio de sesión, ...)
   function notify(msg, ms = 3500) {
@@ -333,7 +333,7 @@
   // Nombre de un mapa del pack; si no lo conocemos (no está en la base), al menos su número.
   const packLabel = (p) => (p.title
     ? `<div class="t">${esc(p.artist)} - ${esc(p.title)}</div><div class="v">[${esc(p.version)}] · ★${f2(p.stars)}</div>`
-    : `<div class="t">${t('Mapa #{x}', { x: esc(p.setId) })}</div><div class="v">${t('no está en la base de osu!coach')}</div>`);
+    : `<div class="t">${t('Mapa #{x}', { x: esc(p.setId) })}</div><div class="v">${t('no está en la base de osu!sensei')}</div>`);
 
   // ---------- pack compartido por link: #/pack?m=<set>-<mapa>.<set>-<mapa>... (números en base 36) ----------
   // Todo va adentro del link: sin cuentas ni servidor. Quien lo abre ve los mapas y puede bajarlos.
@@ -1378,7 +1378,7 @@
     const u = await fetch(apiUrl('update')).then((r) => r.json()).catch(() => ({}));
     if (!u.available) return;
     $('main').insertAdjacentHTML('afterbegin', `<div id="updBar" class="osubar">
-      <span>${t('Hay una versión nueva de osu!coach ({x}). Se instala en segundos y la app se vuelve a abrir.', { x: esc(u.version) })}</span>
+      <span>${t('Hay una versión nueva de osu!sensei ({x}). Se instala en segundos y la app se vuelve a abrir.', { x: esc(u.version) })}</span>
       <button class="btn pri" id="updGo">${t('Actualizar')}</button></div>`);
     $('#updGo').onclick = async (e) => {
       e.target.disabled = true; e.target.textContent = t('Actualizando…');

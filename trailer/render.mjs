@@ -1,6 +1,6 @@
 // Renderiza el trailer: abre comp.html sin ventana, saca cada cuadro y lo pasa a ffmpeg; después suma la música.
-// Uso: node render.mjs v           → osu-coach-trailer-vertical.mp4  (1080x1920, TikTok)
-//      node render.mjs h           → osu-coach-trailer-16x9.mp4          (1920x1080, Reddit/Discord/GitHub)
+// Uso: node render.mjs v           → osu-sensei-trailer-vertical.mp4  (1080x1920, TikTok)
+//      node render.mjs h           → osu-sensei-trailer-16x9.mp4          (1920x1080, Reddit/Discord/GitHub)
 //      node render.mjs v stills 1.2 5 9.8   → shots/still-v-<t>.jpg (cuadros sueltos para revisar)
 import { chromium } from 'playwright-core';
 import { createServer } from 'node:http';
@@ -38,6 +38,36 @@ if (MODE === 'stills') {
     await page.evaluate((t) => window.renderAt(t), t);
     await page.screenshot({ path: `shots/still-${O}-${t}.jpg`, type: 'jpeg', quality: 90 });
   }
+} else if (MODE === 'tail') {
+  // Rehace solo el final (desde el segundo dado) y lo pega al video que ya estaba, con la misma música.
+  // Uso: node render.mjs h tail 41   (sirve si solo cambió algo del final, por ejemplo el link del Discord)
+  const i0 = Math.round(Number(process.argv[4] || 41) * FPS);
+  const n = Math.round(DURATION * FPS);
+  const tail = `out/_tail-${O}.mp4`, silent = `out/_video-${O}.mp4`, joined = `out/_joined-${O}.mp4`;
+  const ff = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
+    '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-pix_fmt', 'yuv420p', tail], { stdio: ['pipe', 'inherit', 'inherit'] });
+  for (let i = i0; i < n; i++) {
+    await page.evaluate((t) => window.renderAt(t), i / FPS);
+    const buf = await page.screenshot({ type: 'jpeg', quality: 95 });
+    if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r));
+  }
+  ff.stdin.end();
+  await new Promise((r) => ff.on('close', r));
+  // toques: los de antes del corte quedan, los de después salen de este render; la música se vuelve a generar
+  const from = i0 / FPS;
+  const oldTaps = JSON.parse(await readFile(`rec/${O}/taps.json`, 'utf8')).filter((t) => t < from);
+  const newTaps = await page.evaluate((from) => [...new Set(window.TAPS)].filter((t) => t >= from), from);
+  await writeFile(`rec/${O}/taps.json`, JSON.stringify([...oldTaps, ...newTaps].sort((a, b) => a - b)));
+  execFileSync('node', ['music.mjs', O], { stdio: 'inherit' });
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', silent, '-i', tail, '-filter_complex',
+    `[0:v]trim=end_frame=${i0},setpts=PTS-STARTPTS[a];[1:v]setpts=PTS-STARTPTS[b];[a][b]concat=n=2:v=1[v]`, '-map', '[v]',
+    '-r', String(FPS), '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', joined], { stdio: 'inherit' });
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', joined, '-c', 'copy', silent], { stdio: 'inherit' });
+  const final = `osu-sensei-trailer-${O === 'v' ? 'vertical' : '16x9'}.mp4`;
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', silent, '-i', `out/music-${O}.wav`,
+    '-filter:a', 'loudnorm=I=-14:TP=-1.5:LRA=9,afade=t=out:st=' + (DURATION - 0.8).toFixed(2) + ':d=0.8',
+    '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest', '-movflags', '+faststart', final], { stdio: 'inherit' });
+  console.log(`listo: ${final}`);
 } else {
   const silent = `out/_video-${O}.mp4`;
   const ff = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
@@ -56,7 +86,7 @@ if (MODE === 'stills') {
   const taps = await page.evaluate(() => [...new Set(window.TAPS)].sort((a, b) => a - b));
   await writeFile(`rec/${O}/taps.json`, JSON.stringify(taps));
   execFileSync('node', ['music.mjs', O], { stdio: 'inherit' });
-  const final = `osu-coach-trailer-${O === 'v' ? 'vertical' : '16x9'}.mp4`;
+  const final = `osu-sensei-trailer-${O === 'v' ? 'vertical' : '16x9'}.mp4`;
   execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', silent, '-i', `out/music-${O}.wav`,
     '-filter:a', 'loudnorm=I=-14:TP=-1.5:LRA=9,afade=t=out:st=' + (DURATION - 0.8).toFixed(2) + ':d=0.8',
     '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest', '-movflags', '+faststart', final], { stdio: 'inherit' });

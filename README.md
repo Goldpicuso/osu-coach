@@ -1,20 +1,20 @@
 <div align="center">
 
-<img src="web/logo.svg" width="96" alt="osu!coach logo">
+<img src="web/logo.svg" width="96" alt="osu!sensei logo">
 
-# osu!coach
+# osu!sensei
 
 **Drop an osu!standard replay. It finds out why you miss, and picks the maps to fix it.**
 
 <a href="https://osu-coach.osucoach.workers.dev"><img alt="Open the website" src="https://img.shields.io/badge/Open_the_website-ff66aa?style=for-the-badge&logo=googlechrome&logoColor=white"></a>
 <a href="https://github.com/Goldpicuso/osu-coach/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download_for_Windows-5865f2?style=for-the-badge&logo=windows&logoColor=white"></a>
-<a href="https://discord.gg/uyg6uNgh8z"><img alt="Join the Discord" src="https://img.shields.io/badge/Join_the_Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
+<a href="https://discord.gg/hcRPJT7tSR"><img alt="Join the Discord" src="https://img.shields.io/badge/Join_the_Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
 
 Free · runs in your browser · works with stable & lazer replays
 
-<a href="https://github.com/Goldpicuso/osu-coach/raw/main/trailer/osu-coach-trailer-16x9.mp4"><img src="docs/readme/trailer.gif" width="640" alt="osu!coach trailer (click to watch the full video)"></a>
+<a href="https://github.com/Goldpicuso/osu-coach/raw/main/trailer/osu-sensei-trailer-16x9.mp4"><img src="docs/readme/trailer.gif" width="640" alt="osu!sensei trailer (click to watch the full video)"></a>
 
-<sub>▶ <a href="https://github.com/Goldpicuso/osu-coach/raw/main/trailer/osu-coach-trailer-16x9.mp4">Watch the full 47 s trailer</a></sub>
+<sub>▶ <a href="https://github.com/Goldpicuso/osu-coach/raw/main/trailer/osu-sensei-trailer-16x9.mp4">Watch the full 47 s trailer</a></sub>
 
 </div>
 
@@ -23,7 +23,7 @@ Free · runs in your browser · works with stable & lazer replays
 | | |
 |---|---|
 | <img src="docs/readme/rewatch.jpg" width="420" alt="Replay viewer showing a miss"> | **Rewatch every mistake in slow motion**<br>Your cursor and keys on top of the map. Jump straight to each miss, 100 or slider break and see *why* it happened: too early, too late, or a few pixels outside the circle. |
-| <img src="docs/readme/why.jpg" width="420" alt="Findings: you get tired in long streams"> | **It tells you why**<br>Jumps, bursts, long streams, timing, aim angles, stamina… osu!coach measures them all and turns the numbers into plain advice, most important first. |
+| <img src="docs/readme/why.jpg" width="420" alt="Findings: you get tired in long streams"> | **It tells you why**<br>Jumps, bursts, long streams, timing, aim angles, stamina… osu!sensei measures them all and turns the numbers into plain advice, most important first. |
 | <img src="docs/readme/maps.jpg" width="420" alt="Maps to practice"> | **Maps picked for your weak spots**<br>Ranked and loved maps that train exactly what went wrong, at a difficulty that fits you, with pp and download links. |
 | <img src="docs/readme/live.jpg" width="420" alt="Finished-a-map popup in the Windows app"> | **Just finished a map? See what you missed**<br>The Windows app reads your osu! folder and pops up as soon as you finish a play. Your profile, last replays and skins load on their own. |
 | <img src="docs/readme/similar.jpg" width="420" alt="Similar maps search"> | **Find similar maps**<br>Pick one or more maps you like and get others that play the same way. Filter by stars, AR, BPM, length, status or plain text. |
@@ -35,7 +35,7 @@ There is also a **Full analysis** tab that looks at your last N replays at once,
 
 - 🌐 **Website:** [osu-coach.osucoach.workers.dev](https://osu-coach.osucoach.workers.dev) — nothing to install, the analysis runs in your browser.
 - 🪟 **Windows app:** [latest release](https://github.com/Goldpicuso/osu-coach/releases/latest) — finds your osu! folder by itself, imports downloaded maps straight into osu!, and updates itself.
-- 💬 **Discord:** [discord.gg/uyg6uNgh8z](https://discord.gg/uyg6uNgh8z) — feedback, bugs and ideas.
+- 💬 **Discord:** [discord.gg/hcRPJT7tSR](https://discord.gg/hcRPJT7tSR) — feedback, bugs and ideas.
 
 ## Credits
 
@@ -49,7 +49,7 @@ Fan-made project, **not affiliated with osu! or ppy**. Map downloads come from t
 
 ## En español
 
-**osu!coach** analiza tus replays de osu!standard, te dice por qué fallás (saltos, streams, timing, cansancio…) y te recomienda mapas para practicar justo eso. Es gratis: usalo en la [página web](https://osu-coach.osucoach.workers.dev) o bajate la [app para Windows](https://github.com/Goldpicuso/osu-coach/releases/latest), que lee sola tu carpeta de osu! y te avisa al terminar cada mapa. Dudas e ideas en el [Discord](https://discord.gg/uyg6uNgh8z). Hecho por GoldPicuso; proyecto de fan, sin relación con osu! ni ppy.
+**osu!sensei** analiza tus replays de osu!standard, te dice por qué fallás (saltos, streams, timing, cansancio…) y te recomienda mapas para practicar justo eso. Es gratis: usalo en la [página web](https://osu-coach.osucoach.workers.dev) o bajate la [app para Windows](https://github.com/Goldpicuso/osu-coach/releases/latest), que lee sola tu carpeta de osu! y te avisa al terminar cada mapa. Dudas e ideas en el [Discord](https://discord.gg/hcRPJT7tSR). Hecho por GoldPicuso; proyecto de fan, sin relación con osu! ni ppy.
 
 ---
 

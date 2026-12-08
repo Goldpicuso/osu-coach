@@ -1,4 +1,4 @@
-// osu!coach — idiomas (español / inglés). Sirve para la web y para la app de escritorio.
+// osu!sensei — idiomas (español / inglés). Sirve para la web y para la app de escritorio.
 // El texto en español es la clave; EN tiene su traducción. Para agregar un texto: escribilo en español
 // con t('...') en app.js (o data-t en index.html) y sumá acá su versión en inglés.
 // Los {nombres} se reemplazan por valores: lo que venga de afuera tiene que pasar antes por esc().
@@ -28,7 +28,7 @@
     'Elegir archivos .osr…': 'Choose .osr files…',
     'Tu pack de mapas <small>juntá mapas con "+ pack" desde cualquier lista y bajalos juntos</small>': 'Your map pack <small>collect maps with "+ pack" from any list and download them together</small>',
     'App de escritorio <small>para Windows</small>': 'Desktop app <small>for Windows</small>',
-    'osu!coach para Windows': 'osu!coach for Windows',
+    'osu!sensei para Windows': 'osu!sensei for Windows',
     'Lee tu carpeta de osu! sola: tus replays, tus skins y tus mapas, sin subir archivos.': 'Reads your osu! folder on its own: your replays, skins and maps, no uploading files.',
     'Cuando terminás un mapa en osu!, te avisa y te muestra qué fallaste en el visor.': 'When you finish a map in osu!, it lets you know and shows what you missed in the viewer.',
     'Los mapas que bajás se importan solos en osu!.': 'Maps you download are imported into osu! automatically.',
@@ -77,7 +77,7 @@
     '🔗 Link del pack copiado: pegalo donde quieras': '🔗 Pack link copied: paste it anywhere',
     'Copiá este link:': 'Copy this link:',
     'Mapa #{x}': 'Map #{x}',
-    'no está en la base de osu!coach': 'not in the osu!coach database',
+    'no está en la base de osu!sensei': 'not in the osu!sensei database',
     'Pack compartido <small>mapas que alguien juntó para vos</small>': 'Shared pack <small>maps someone put together for you</small>',
     'Este link no tiene mapas (o está cortado).': 'This link has no maps (or it got cut off).',
     'Alguien te pasó este pack. Podés bajar todos los mapas juntos o sumarlos a tu propio pack.': 'Someone shared this pack with you. You can download all the maps together or add them to your own pack.',
@@ -357,7 +357,7 @@
     'Cerrar': 'Close',
     'Terminaste un mapa': 'You finished a map',
     'Ver qué fallé': 'See what I missed',
-    'Hay una versión nueva de osu!coach ({x}). Se instala en segundos y la app se vuelve a abrir.': 'There’s a new version of osu!coach ({x}). It installs in seconds and the app reopens.',
+    'Hay una versión nueva de osu!sensei ({x}). Se instala en segundos y la app se vuelve a abrir.': 'There’s a new version of osu!sensei ({x}). It installs in seconds and the app reopens.',
     'Actualizar': 'Update',
     'Actualizando…': 'Updating…',
     'No se pudo actualizar.': 'Couldn’t update.',
@@ -369,7 +369,7 @@
     'Falta el nombre': 'Missing the name',
     'no existe': 'doesn’t exist',
     'no disponible': 'not available',
-    'No hay conexión con el servidor de osu!coach.': 'No connection to the osu!coach server.',
+    'No hay conexión con el servidor de osu!sensei.': 'No connection to the osu!sensei server.',
     'No se pudo bajar el mapa. Probá de nuevo en un rato.': 'Couldn’t download the map. Try again in a bit.',
     'No pude guardar el mapa.': 'Couldn’t save the map.',
     'Lo bajé, pero no pude abrir osu!: te muestro el archivo.': 'Downloaded it, but couldn’t open osu!: showing you the file.',

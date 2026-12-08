@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>osu!coach trailer</title>
+<title>osu!sensei trailer</title>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
 <style>html,body{margin:0;background:#131118;overflow:hidden}canvas{display:block}</style>
 </head>
@@ -190,9 +190,9 @@ function drawLogo(cx, cy, size, { alpha = 1, rot = 0 } = {}) {
 }
 function wordmark(cx, cy, size, alpha = 1) {
   g.save(); g.globalAlpha = alpha; g.font = FONT(900, size); g.textBaseline = 'middle';
-  const a = g.measureText('osu!').width, b = g.measureText('coach').width, x = cx - (a + b) / 2;
+  const a = g.measureText('osu!').width, b = g.measureText('sensei').width, x = cx - (a + b) / 2;
   g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 20;
-  g.fillStyle = '#fff'; g.fillText('osu!', x, cy); g.fillStyle = PINK; g.fillText('coach', x + a, cy); g.restore();
+  g.fillStyle = '#fff'; g.fillText('osu!', x, cy); g.fillStyle = PINK; g.fillText('sensei', x + a, cy); g.restore();
 }
 
 // ---------- escenas ----------
@@ -451,7 +451,7 @@ const draw = {
       g.textAlign = 'left'; g.fillStyle = MUTED; g.fillText(t1, x, cy + (V ? 620 : 510)); g.font = FONT(900, V ? 44 : 40); g.fillStyle = PINK; g.fillText(t2, x + w1, cy + (V ? 620 : 510));
       g.restore();
     }
-    smallText('Discord: discord.gg/uyg6uNgh8z', W / 2, cy + (V ? 700 : 570), { size: V ? 34 : 30, color: MUTED, weight: 800, alpha: clamp((tl - 1.3) / 0.35) });
+    smallText('Discord: discord.gg/hcRPJT7tSR', W / 2, cy + (V ? 700 : 570), { size: V ? 34 : 30, color: MUTED, weight: 800, alpha: clamp((tl - 1.3) / 0.35) });
     smallText('fan-made project · not affiliated with osu! or ppy', W / 2, H - (V ? 210 : 50), { size: V ? 28 : 24, color: '#6d6680', weight: 700, alpha: clamp((tl - 1.4) / 0.4) });
     // fundido final
     const end = clamp((tl - (d - 0.5)) / 0.5);

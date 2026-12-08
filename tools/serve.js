@@ -1,4 +1,4 @@
-// Servidor local de osu!coach: sirve la carpeta web/ y una API con lo que el navegador no puede leer solo
+// Servidor local de osu!sensei: sirve la carpeta web/ y una API con lo que el navegador no puede leer solo
 // (tus carpetas de osu!, la base de mapas ranked). La futura app de escritorio hará lo mismo.
 // Uso: node tools/serve.js [puerto]
 import { createServer } from 'node:http';
@@ -215,4 +215,4 @@ createServer(async (req, res) => {
   } catch (e) {
     if (!res.headersSent) res.writeHead(e.code === 'ENOENT' ? 404 : 500).end(e.code === 'ENOENT' ? 'no encontrado' : String(e.message));
   }
-}).listen(port, '127.0.0.1', () => console.log(`osu!coach: http://localhost:${port}`));
+}).listen(port, '127.0.0.1', () => console.log(`osu!sensei: http://localhost:${port}`));

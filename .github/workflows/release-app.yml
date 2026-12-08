@@ -36,9 +36,9 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
         with:
           tagName: app-v__VERSION__
-          releaseName: osu!coach __VERSION__
+          releaseName: osu!sensei __VERSION__
           releaseBody: |
-            Descargá el instalador (`osu!coach_..._x64-setup.exe`) de acá abajo y abrilo.
+            Descargá el instalador (`osu!sensei_..._x64-setup.exe`) de acá abajo y abrilo.
             Si Windows dice "Windows protegió tu PC", tocá **Más información → Ejecutar de todas formas** (pasa con las apps gratis que no pagan un certificado).
             Creado por GoldPicuso.
           releaseDraft: false
@@ -59,7 +59,7 @@ jobs:
           node -e '
             const [version, tag, exe, signature] = process.argv.slice(1);
             const url = `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download/${tag}/${encodeURIComponent(exe)}`;
-            const out = { version, notes: "Versión nueva de osu!coach", pub_date: new Date().toISOString(),
+            const out = { version, notes: "Versión nueva de osu!sensei", pub_date: new Date().toISOString(),
               platforms: { "windows-x86_64": { signature, url } } };
             require("fs").writeFileSync("latest.json", JSON.stringify(out, null, 2));
           ' "$VERSION" "$TAG" "$EXE" "$SIG"

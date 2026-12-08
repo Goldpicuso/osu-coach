@@ -1,4 +1,4 @@
-// osu!coach — Cloudflare Worker: intermediario chico con la API de osu!.
+// osu!sensei — Cloudflare Worker: intermediario chico con la API de osu!.
 // Guarda la clave de la API (que no puede estar en la página) y responde con CORS abierto.
 // Rutas:
 //   GET /api/beatmap/:md5   → { osu, beatmapId, setId }  (el .osu del mapa de un replay)

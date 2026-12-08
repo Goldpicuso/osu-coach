@@ -1,4 +1,4 @@
-# Cómo se publica osu!coach
+# Cómo se publica osu!sensei
 
 Todo gratis, en Cloudflare (cuenta conectada con `npx wrangler login`). No hace falta dejar la PC prendida.
 

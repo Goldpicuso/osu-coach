@@ -1,7 +1,7 @@
-# Trailer de osu!coach
+# Trailer de osu!sensei
 
-- `osu-coach-trailer-vertical.mp4`: 1080x1920, ~47 s, para TikTok (y Reels/Shorts).
-- `osu-coach-trailer-16x9.mp4`: 1920x1080, para Reddit (r/osugame), Discord y el README de GitHub.
+- `osu-sensei-trailer-vertical.mp4`: 1080x1920, ~47 s, para TikTok (y Reels/Shorts).
+- `osu-sensei-trailer-16x9.mp4`: 1920x1080, para Reddit (r/osugame), Discord y el README de GitHub.
 
 Todo lo que se ve es la página de verdad funcionando (servidor local), grabada cuadro por cuadro,
 con los títulos y transiciones dibujados con código. Textos en inglés.
@@ -16,8 +16,8 @@ cd trailer
 npm install
 node record.mjs v      (graba las tomas en vertical → rec/v/, ~8 min)
 node record.mjs h      (lo mismo en horizontal → rec/h/)
-node render.mjs v      (arma el video vertical con música → osu-coach-trailer-vertical.mp4)
-node render.mjs h      (→ osu-coach-trailer-16x9.mp4)
+node render.mjs v      (arma el video vertical con música → osu-sensei-trailer-vertical.mp4)
+node render.mjs h      (→ osu-sensei-trailer-16x9.mp4)
 ```
 
 Para rehacer una sola toma: `node record.mjs v viewer`. Para revisar cuadros sueltos sin renderizar todo:

@@ -1,4 +1,4 @@
-// osu!coach de escritorio: muestra la misma página que la web (carpeta web/) y le da una API local
+// osu!sensei de escritorio: muestra la misma página que la web (carpeta web/) y le da una API local
 // en coach://localhost/api/... con lo que el navegador no puede leer solo: tus replays, skins y mapas
 // de la carpeta de osu!. Lo demás (perfil, info de mapas, base de mapas) se pide a los servidores publicados.
 // Es el equivalente de tools/serve.js, sin Node.
@@ -236,7 +236,7 @@ fn send_file(req: &Request<Vec<u8>>, p: &Path, cache: &str) -> Res {
         .header("Accept-Ranges", "bytes").body(body).unwrap()
 }
 
-/// Reenvía el pedido a los servidores publicados de osu!coach.
+/// Reenvía el pedido a los servidores publicados de osu!sensei.
 fn fetch(url: &str) -> Result<(u16, String, Vec<u8>), String> {
     fetch_t(url, 60)
 }
@@ -254,7 +254,7 @@ fn fetch_t(url: &str, secs: u64) -> Result<(u16, String, Vec<u8>), String> {
 fn proxy(url: &str) -> Res {
     match fetch(url) {
         Ok((code, ctype, body)) => res(code, &ctype, "no-store", body),
-        Err(_) => json_res(502, json!({ "error": "No hay conexión con el servidor de osu!coach." })),
+        Err(_) => json_res(502, json!({ "error": "No hay conexión con el servidor de osu!sensei." })),
     }
 }
 
@@ -441,12 +441,12 @@ fn api(app: &AppHandle, req: &Request<Vec<u8>>, parts: &[String], query: &str) -
 // ---------- iniciar sesión con osu! ----------
 // Se abre el navegador de siempre (ahí ya tenés la sesión de osu! iniciada). El Worker hace el OAuth y vuelve a
 // http://127.0.0.1:<puerto>/ con #/perfil?login=... ; esa página chiquita nos manda el # y la app lo usa.
-const LOGIN_PAGE: &str = r#"<!doctype html><meta charset="utf-8"><title>osu!coach</title>
+const LOGIN_PAGE: &str = r#"<!doctype html><meta charset="utf-8"><title>osu!sensei</title>
 <body style="background:#131118;color:#ece8f4;font:600 20px system-ui;display:grid;place-items:center;height:100vh;margin:0">
 <div id="m">Un momento…</div>
 <script>fetch('/done?h=' + encodeURIComponent(location.hash)).then(function () {
   document.getElementById('m').textContent = location.hash.indexOf('login=') >= 0
-    ? '¡Listo! Ya podés cerrar esta pestaña y volver a osu!coach.' : 'No se pudo iniciar sesión. Volvé a osu!coach y probá de nuevo.';
+    ? '¡Listo! Ya podés cerrar esta pestaña y volver a osu!sensei.' : 'No se pudo iniciar sesión. Volvé a osu!sensei y probá de nuevo.';
 });</script>"#;
 
 fn pct_encode(s: &str) -> String {
@@ -617,12 +617,12 @@ fn main() {
                     let _ = h2.opener().open_url(url.as_str(), None::<&str>);
                     NewWindowResponse::Deny
                 })
-                .title("osu!coach")
+                .title("osu!sensei")
                 .inner_size(1280.0, 860.0)
                 .min_inner_size(900.0, 600.0)
                 .build()?;
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("no se pudo abrir osu!coach");
+        .expect("no se pudo abrir osu!sensei");
 }

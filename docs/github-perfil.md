@@ -25,7 +25,7 @@ Pasos:
 
 ## 2. Imagen para cuando compartís el link (opcional)
 
-Cuando pegás el link del repo en Discord o Twitter aparece una imagen. Para que sea la de osu!coach:
+Cuando pegás el link del repo en Discord o Twitter aparece una imagen. Para que sea la de osu!sensei:
 
 1. En el repo, tocá **Settings** (arriba a la derecha).
 2. En **General**, bajá hasta **Social preview** → **Edit** → **Upload an image…**
@@ -37,7 +37,7 @@ GitHub no reproduce videos que están dentro del repo: por eso el README muestra
 abre el video entero. Si querés el reproductor de verdad dentro del README:
 
 1. Abrí el README en GitHub y tocá el lápiz ✏️ (**Edit this file**).
-2. Arrastrá `trailer/osu-coach-trailer-16x9.mp4` desde tu carpeta adentro del texto, justo debajo de la línea
+2. Arrastrá `trailer/osu-sensei-trailer-16x9.mp4` desde tu carpeta adentro del texto, justo debajo de la línea
    `<sub>▶ ... Watch the full 47 s trailer ...</sub>` (pesa 22 MB; el límite gratis es 100 MB).
 3. Esperá a que aparezca un link que empieza con `https://github.com/user-attachments/assets/...`.
    Dejalo solo en su renglón, con un renglón vacío arriba y abajo.

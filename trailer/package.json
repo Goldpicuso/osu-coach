@@ -1,7 +1,7 @@
 {
   "name": "osu-coach-trailer",
   "version": "1.0.0",
-  "description": "Trailer de osu!coach (ver README.md)",
+  "description": "Trailer de osu!sensei (ver README.md)",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"
   },
