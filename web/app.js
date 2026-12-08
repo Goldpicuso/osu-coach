@@ -75,7 +75,9 @@
       const j = await (await fetch(apiUrl('maps'))).json();
       ranked = j.maps; localOnly = j.localOnly;
     } else {
-      ranked = L.decodeMaps(await (await fetch('data/maps.json')).json());
+      // Si la caché del navegador falla (pasa con archivos grandes), se pide de nuevo sin caché.
+      const maps = await fetch('data/maps.json').then((r) => r.json()).catch(() => fetch('data/maps.json', { cache: 'no-store' }).then((r) => r.json()));
+      ranked = L.decodeMaps(maps);
       if (state.desktop) { // marca los mapas que ya tenés en tu carpeta Songs
         const have = new Set((await (await fetch(apiUrl('owned'))).json()).md5s);
         for (const m of ranked) m.owned = have.has(m.md5);
