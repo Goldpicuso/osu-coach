@@ -11,7 +11,8 @@
     "preview": "wrangler dev",
     "app": "tauri dev",
     "app:build": "tauri build",
-    "app:version": "node tools/app-version.js"
+    "app:version": "node tools/app-version.js",
+    "tauri": "tauri"
   },
   "keywords": [],
   "author": "",
