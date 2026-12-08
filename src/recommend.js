@@ -21,11 +21,16 @@ export const FOCUS = {
   endurance:      { label: 'Aguante en mapas largos', traits: { density: 0.5 }, bpm: 0.95, stars: -0.5, minLength: 240 },
   // Lectura: mapas cargados de notas en pantalla, con ritmos que cambian y AR alto (no sale del análisis: se elige a mano).
   reading:        { label: 'Lectura (mapas cargados, AR alto)', traits: { density: 1, rhythm: 0.8, ar: 0.5, svVariety: 0.3 }, bpm: 1, stars: -0.3 },
+  // Tech: sliders con cambios de velocidad y difíciles de seguir, ritmos raros. Alt: streams y bursts donde manda la velocidad.
+  tech:           { label: 'Tech (sliders y ritmos difíciles)', traits: { svVariety: 1, hardSliders: 0.8, rhythm: 0.6, sliders: 0.4 }, bpm: 1, stars: -0.3 },
+  alt:            { label: 'Alt (alternar en streams y bursts)', traits: { bursts: 1, streams: 0.8, speedShare: 0.6, density: 0.4 }, bpm: 0.95, stars: -0.4 },
 };
 const SEVERITY = { alta: 3, media: 2, baja: 1, info: 1 };
 
-const TRAITS = ['streams', 'maxStream', 'avgStream', 'bursts', 'jumps', 'bigJumps', 'jumpSpacing', 'sharpAngles', 'wideAngles', 'sliders', 'svVariety', 'rhythm', 'density', 'ar'];
-const trait = (m, t) => m.style[t] ?? m[t] ?? 0; // casi todo está en style; AR está en el mapa
+const TRAITS = ['streams', 'maxStream', 'avgStream', 'bursts', 'jumps', 'bigJumps', 'jumpSpacing', 'sharpAngles', 'wideAngles', 'sliders', 'svVariety', 'rhythm', 'density', 'ar', 'speedShare', 'hardSliders'];
+const trait = (m, t) => (t === 'speedShare' ? 1 - (m.style.aimShare ?? 0.5) // más alto = la dificultad viene de la velocidad
+  : t === 'hardSliders' ? 1 - (m.style.sliderFactor ?? 1)                  // más alto = sliders que cuesta seguir
+  : m.style[t] ?? m[t] ?? 0); // casi todo está en style; AR está en el mapa
 
 // Percentil (0-1) de cada rasgo de cada mapa dentro de la base: "este mapa tiene más streams que el 90% de los mapas".
 export function buildPercentiles(db) {
@@ -71,7 +76,7 @@ const gauss = (x, s) => Math.exp(-(x * x) / (2 * s * s));
 
 // level: { stars, bpm }. Devuelve secciones [{ id, label, weakness, target, maps: [{ map, score }] }]
 // excludeSets: sets que no hay que repetir (p. ej. los que ya están en pantalla, para "Mostrar más").
-export function recommend(db, weaknesses, level, { perFocus = 4, maxFocus = 4, exclude = new Set(), excludeSets = new Set(), owned = new Set(), onlyOwned = false, pct = buildPercentiles(db) } = {}) {
+export function recommend(db, weaknesses, level, { perFocus = 4, maxFocus = 4, exclude = new Set(), excludeSets = new Set(), owned = new Set(), onlyOwned = false, filter = null, pct = buildPercentiles(db) } = {}) {
   const used = new Set(excludeSets);
   const sections = [];
   for (const w of weaknesses.slice(0, maxFocus)) {
@@ -83,6 +88,7 @@ export function recommend(db, weaknesses, level, { perFocus = 4, maxFocus = 4, e
     for (const m of db) {
       if (exclude.has(m.md5) || used.has(m.setId ?? m.md5)) continue;
       if (onlyOwned && !owned.has(m.md5)) continue;
+      if (filter && !filter(m)) continue; // filtros que elegiste (AR, OD, CS, duración)
       if (m.stars < target.stars - 0.8 || m.stars > target.stars + 0.6) continue;
       if (m.length < (f.minLength ?? 45)) continue; // mapas de pocos segundos no sirven para practicar
       const p = pct.get(m);

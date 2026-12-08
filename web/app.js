@@ -642,18 +642,18 @@
   const recBlocks = []; // cada lista de recomendaciones en pantalla: { db, level, exclude, sections }
   // Igual que L.recommend, pero sacando los mapas que ya marcaste y con las estrellas corridas por tu feedback.
   // saveLevel: recordar este nivel para prellenar "Quiero practicar:" (no cuando lo escribiste ahí mismo).
-  function recs(db, weak, level, exclude, saveLevel = true) {
+  function recs(db, weak, level, exclude, saveLevel = true, filter = null) {
     if (saveLevel) try { localStorage.setItem(LEVEL_KEY, JSON.stringify({ stars: level.stars, bpm: level.bpm })); } catch { /* no pasa nada */ }
     const ex = new Set([...exclude, ...Object.keys(feedback)]);
-    const sections = L.recommend(db.recDb, weak, { ...level, stars: level.stars + starNudge() }, { perFocus: 4, exclude: ex, owned: db.owned, pct: db.pct });
-    const block = { db, level, exclude, sections }, nudge = starNudge();
+    const sections = L.recommend(db.recDb, weak, { ...level, stars: level.stars + starNudge() }, { perFocus: 4, exclude: ex, owned: db.owned, pct: db.pct, filter });
+    const block = { db, level, exclude, sections, filter }, nudge = starNudge();
     for (const s of sections) { s.block = block; s.nudge = nudge; }
     return sections;
   }
   const targetText = (s) => t('apuntá a ★{s} · ~{b} BPM', { s: f1(s.target.stars), b: Math.round(s.target.bpm) }) + (s.weakness.count > 1 ? t(' · te pasó en {n} replays', { n: s.weakness.count }) : '');
   const recCard = (x) => mapCard({ ...x.map, owned: x.owned }, { score: x.fit * 100, fb: true });
 
-  function recSections(sections, title, sub) {
+  function recSections(sections, title, sub, emptyMsg = t('Todavía no hay mapas que encajen (la base sigue descargándose).')) {
     if (!sections.length) return '';
     const bi = recBlocks.push(sections[0].block) - 1;
     return `<section><h2>${title} <small>${sub}</small></h2>
@@ -662,7 +662,7 @@
           <div class="focus-h"><h3>${esc(t(s.label))}</h3><span class="target">${targetText(s)}</span>
             ${s.maps.length ? `<button class="btn" style="margin-left:auto;padding:5px 10px;font-size:13px" data-packall>${t('+ agregar todos al pack')}</button>` : ''}</div>
           ${s.maps.length ? `<div class="maps">${s.maps.map(recCard).join('')}</div>
-            <div class="more"><button class="btn" data-more>${t('Mostrar más')}</button></div>` : `<div class="empty">${t('Todavía no hay mapas que encajen (la base sigue descargándose).')}</div>`}
+            <div class="more"><button class="btn" data-more>${t('Mostrar más')}</button></div>` : `<div class="empty">${emptyMsg}</div>`}
         </div>`).join('')}
     </section>`;
   }
@@ -673,7 +673,7 @@
     const shown = $$('.focus', focusEl.closest('section')).flatMap((f) => $$('.map[data-md5]', f).map((c) => cardMaps.get(c.dataset.md5)).filter(Boolean));
     const ex = new Set([...block.exclude, ...Object.keys(feedback), ...shown.map((m) => m.md5)]);
     const level = { ...block.level, stars: block.level.stars + starNudge() };
-    const [r] = L.recommend(block.db.recDb, [s.weakness], level, { perFocus: n, maxFocus: 1, exclude: ex, excludeSets: new Set(shown.map((m) => m.setId ?? m.md5)), owned: block.db.owned, pct: block.db.pct });
+    const [r] = L.recommend(block.db.recDb, [s.weakness], level, { perFocus: n, maxFocus: 1, exclude: ex, excludeSets: new Set(shown.map((m) => m.setId ?? m.md5)), owned: block.db.owned, pct: block.db.pct, filter: block.filter });
     const box = $('.maps', focusEl);
     box.insertAdjacentHTML('beforeend', r.maps.map(recCard).join(''));
     if (r.maps.length < n) { const m = $('.more', focusEl); if (m) m.innerHTML = `<span class="muted">${t('No hay más mapas que encajen.')}</span>`; }
@@ -1075,7 +1075,7 @@
   }
 
   // ---------- buscar por habilidad ("Quiero practicar:") ----------
-  const SKILLS = ['streams', 'stamina', 'stream-speed', 'bursts', 'jumps', 'big-jumps', 'sharp-angles', 'wide-angles', 'mid-angles', 'sliders', 'rhythm-misses', 'reading', 'endurance'];
+  const SKILLS = ['streams', 'stamina', 'stream-speed', 'bursts', 'jumps', 'big-jumps', 'sharp-angles', 'wide-angles', 'mid-angles', 'sliders', 'rhythm-misses', 'reading', 'tech', 'alt', 'endurance'];
   // Hasta que carga la base de mapas, el botón no recarga la página: avisa que espere.
   let skillPending = false;
   $('#kForm').onsubmit = (e) => { e.preventDefault(); skillPending = true; $('#k-result').innerHTML = `<div class="muted" style="font-weight:700;margin:12px 0">${t('Cargando la base de mapas…')}</div>`; };
@@ -1088,15 +1088,36 @@
     if (lv?.stars) { $('#kStars').value = f1(lv.stars); $('#kBpm').value = Math.round(lv.bpm); }
     $('#kHint').textContent = lv?.stars ? t('Tu nivel sale de lo último que analizaste. Cambialo si querés.') : t('Poné tus estrellas y BPM de siempre (o analizá un replay y se completan solos).');
   }
+  // Filtros opcionales de "Por habilidad": AR, OD, CS y duración (los mismos botones que en Parecidos).
+  const skillFilters = {};
+  const SKILL_FILTERS = ['ar', 'od', 'cs', 'length'].map((k) => FILTERS.find((f) => f.key === k));
+  const skillRerun = () => { if ($('#k-result .focus')) $('#kForm').requestSubmit(); }; // si ya buscaste, se actualiza solo
+  function renderSkillFilters() {
+    const box = $('#kFilters');
+    box.innerHTML = `<span class="muted" style="font-weight:800">${t('Más filtros:')}</span>` + SKILL_FILTERS.map((f) => {
+      const v = skillFilters[f.key];
+      return `<div class="fbox"><div class="filter${v ? ' set' : ''}" data-f="${f.key}">${f.label} ${v ? `<b>${f.fmt(v[0])} – ${f.fmt(v[1])}</b><span class="x" data-clear="${f.key}">✕</span>` : '—'}</div></div>`;
+    }).join('');
+    box.onclick = (e) => {
+      const c = e.target.closest('[data-clear]');
+      if (c) { delete skillFilters[c.dataset.clear]; renderSkillFilters(); skillRerun(); return; }
+      const fl = e.target.closest('[data-f]');
+      if (fl && !e.target.closest('.pop')) openPop(fl.parentElement, FILTERS.find((x) => x.key === fl.dataset.f), skillFilters, skillRerun);
+    };
+  }
+  const skillFilterOk = (m) => SKILL_FILTERS.every((f) => inRange(fget(f, m), skillFilters[f.key]));
   function initSkill(db) {
     const sel = $('#kFocus'), stars = $('#kStars'), bpm = $('#kBpm');
+    renderSkillFilters();
     sel.innerHTML = SKILLS.map((id) => `<option value="${id}">${esc(t(L.FOCUS[id].label))}</option>`).join('');
     stars.oninput = bpm.oninput = () => { skillTyped = true; };
     $('#kForm').onsubmit = (e) => {
       e.preventDefault();
       const level = { stars: Number(stars.value) || 4.5, bpm: Number(bpm.value) || 180 };
       const weak = [{ id: sel.value, weight: 1, count: 1, findings: [] }];
-      $('#k-result').innerHTML = recSections(recs(db, weak, level, [], false), t('Para practicar'), t('un poco más fácil que tu nivel: así se entrena mejor'));
+      const filtered = Object.keys(skillFilters).length > 0;
+      $('#k-result').innerHTML = recSections(recs(db, weak, level, [], false, filtered ? skillFilterOk : null), t('Para practicar'), t('un poco más fácil que tu nivel: así se entrena mejor'),
+        filtered ? t('Ningún mapa cumple esos filtros. Probá abrir un poco los rangos.') : undefined);
     };
     if (skillPending) $('#kForm').requestSubmit(); // lo tocaste mientras cargaba: se busca ahora
   }
@@ -1141,13 +1162,13 @@
   }
 
   // Ventanita de cada filtro: histograma + dos deslizadores + números
-  function openPop(box, f) {
+  function openPop(box, f, store = similarState.filters, onChange = renderSimilar) {
     $$('.pop').forEach((p) => p.remove());
     const vals = similarState.pool.map((m) => fget(f, m)).filter((v) => v != null);
     const lo = f.min, hi = f.max, bins = 24, hist = new Array(bins).fill(0);
     for (const v of vals) hist[Math.max(0, Math.min(bins - 1, Math.floor(((v - lo) / (hi - lo)) * bins)))]++;
     const hmax = Math.max(...hist, 1);
-    const cur = similarState.filters[f.key] ?? [lo, hi];
+    const cur = store[f.key] ?? [lo, hi];
     const pop = document.createElement('div');
     pop.className = 'pop';
     pop.innerHTML = `
@@ -1167,11 +1188,11 @@
       $$('.hist i', pop).forEach((el, i) => { const c = lo + ((i + 0.5) / bins) * (hi - lo); el.classList.toggle('in', c >= a && c <= b); });
       clearTimeout(timer);
       timer = setTimeout(() => {
-        if (a <= lo && b >= hi) delete similarState.filters[f.key]; else similarState.filters[f.key] = [a, b];
+        if (a <= lo && b >= hi) delete store[f.key]; else store[f.key] = [a, b];
         const head = $('.filter', box);
-        head.classList.toggle('set', !!similarState.filters[f.key]);
-        head.innerHTML = `${f.label} ${similarState.filters[f.key] ? `<b>${f.fmt(a)} – ${f.fmt(b)}</b><span class="x" data-clear="${f.key}">✕</span>` : '—'}`;
-        renderSimilar();
+        head.classList.toggle('set', !!store[f.key]);
+        head.innerHTML = `${f.label} ${store[f.key] ? `<b>${f.fmt(a)} – ${f.fmt(b)}</b><span class="x" data-clear="${f.key}">✕</span>` : '—'}`;
+        onChange();
       }, 200);
     };
     r1.oninput = r2.oninput = () => sync(Number(r1.value), Number(r2.value), true);
