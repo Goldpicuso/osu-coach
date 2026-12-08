@@ -60,6 +60,9 @@ h2 small { color: var(--muted); font-size: 14px; font-weight: 600; }
 .btn.on { color: var(--pink); border-color: #ff66aa99; background: var(--pink-soft); }
 .btn:disabled { opacity: .5; cursor: default; }
 .seg { display: flex; gap: 4px; flex-wrap: wrap; }
+.subtabs { margin-top: 28px; }
+.subtabs .btn { text-decoration: none; padding: 9px 18px; font-size: 15px; }
+.subtabs + section { margin-top: 18px; }
 .star { color: #111; border-radius: 999px; padding: 4px 11px; font-weight: 900; font-size: 14px; white-space: nowrap; }
 .tag { border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 900; letter-spacing: .04em; white-space: nowrap; }
 .tag.mods { background: var(--pink); color: #fff; }
@@ -279,6 +282,10 @@ table.rtab { width: 100%; border-collapse: collapse; font-size: 14px; }
 /* parecidos */
 .searchbar { display: flex; gap: 10px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; position: relative; flex-wrap: wrap; }
 .searchbar input { flex: 1; min-width: 220px; background: none; border: 0; color: var(--text); font: 700 15px Nunito, sans-serif; padding: 8px; outline: none; }
+.skillbar label { color: var(--muted); font-weight: 800; }
+.skillbar select, .skillbar input[type=number] { background: var(--card); border: 1px solid var(--line); border-radius: 8px; color: var(--text); font: 700 14px Nunito, sans-serif; padding: 6px 8px; flex: none; min-width: 0; }
+.skillbar input[type=number] { width: 76px; }
+.skillbar .btn { margin-left: auto; }
 .refchip { background: var(--pink-soft); color: var(--pink); border-radius: 8px; padding: 5px 10px; font-weight: 800; font-size: 13px; display: flex; gap: 6px; align-items: center; max-width: 320px; }
 .refchip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .refchip button { background: none; border: 0; color: inherit; cursor: pointer; font-weight: 900; }

@@ -45,7 +45,7 @@
     <a href="#/perfil" data-tab="perfil" data-t>Tu perfil</a>
     <a href="#/analizar" data-tab="analizar" data-t>Analizar replay</a>
     <a href="#/completo" data-tab="completo" data-t>Análisis completo</a>
-    <a href="#/parecidos" data-tab="parecidos" data-t>Mapas parecidos</a>
+    <a href="#/mapas" data-tab="mapas" data-t>Mapas</a>
     <a href="#/descargas" data-tab="descargas"><span data-t>Descargas</span> <span class="count" id="packCount" hidden></span></a>
   </div>
   <div class="navdrop" id="navOpen" data-t>⬆ Abrir replay (.osr)</div>
@@ -140,9 +140,25 @@
     </section>
   </div>
 
-  <!-- PARECIDOS -->
-  <div id="view-parecidos" class="view" hidden>
-    <section>
+  <!-- MAPAS: por habilidad (#/habilidad) y parecidos (#/parecidos) -->
+  <div id="view-mapas" class="view" hidden>
+    <div class="seg subtabs" id="mapTabs">
+      <a class="btn" href="#/habilidad" data-sub="habilidad" data-t>Por habilidad</a>
+      <a class="btn" href="#/parecidos" data-sub="parecidos" data-t>Parecidos</a>
+    </div>
+    <section id="sub-habilidad" hidden>
+      <h2 data-t>Buscar por habilidad <small>mapas para entrenar algo puntual, a tu nivel</small></h2>
+      <form class="searchbar skillbar" id="kForm">
+        <label for="kFocus" data-t>Quiero practicar:</label>
+        <select id="kFocus"></select>
+        <label for="kStars">★</label><input id="kStars" type="number" step="any" min="0" max="12" value="4.5">
+        <label for="kBpm">BPM</label><input id="kBpm" type="number" step="1" min="60" max="400" value="180">
+        <button class="btn pri" type="submit" data-t>Buscar mapas</button>
+      </form>
+      <div class="hint" id="kHint"></div>
+      <div id="k-result"></div>
+    </section>
+    <section id="sub-parecidos" hidden>
       <h2 data-t>Mapas parecidos <small>elegí uno o varios mapas y filtrá</small></h2>
       <div class="searchbar" id="pSearch">
         <span id="pRefs" style="display:contents"></span>

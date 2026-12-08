@@ -104,10 +104,23 @@
 
   // ---------- navegación ----------
   function route() {
-    const tab = (location.hash.match(/#\/(\w+)/) || [])[1] || 'perfil';
+    let tab = (location.hash.match(/#\/(\w+)/) || [])[1] || 'perfil';
+    // "Mapas" tiene dos partes: #/habilidad y #/parecidos. #/mapas elige una: por habilidad si ya hay un nivel tuyo guardado.
+    if (tab === 'mapas') {
+      const sub = localStorage.getItem('osu-coach-level') ? 'habilidad' : 'parecidos';
+      history.replaceState(null, '', `#/${sub}`);
+      tab = sub;
+    }
+    const sub = tab === 'habilidad' || tab === 'parecidos' ? tab : null;
+    if (sub) {
+      tab = 'mapas';
+      $$('#mapTabs [data-sub]').forEach((a) => a.classList.toggle('on', a.dataset.sub === sub));
+      $('#sub-habilidad').hidden = sub !== 'habilidad';
+      $('#sub-parecidos').hidden = sub !== 'parecidos';
+    }
     $$('.view').forEach((v) => (v.hidden = v.id !== `view-${tab}`));
     $$('.tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === tab));
-    if (tab === 'parecidos') initSimilar();
+    if (tab === 'mapas') initSimilar();
     if (tab === 'descargas') renderPack();
     if (tab === 'pack') renderShared();
     if (tab !== 'analizar') state.viewer?.pause();
@@ -606,6 +619,7 @@
   // ---------- qué te pareció cada mapa recomendado (se guarda en este navegador) ----------
   // md5 -> { k: 'played' | 'hard' | 'easy', s: estrellas del mapa, d: fecha }
   const FB_KEY = 'osu-coach-feedback';
+  const LEVEL_KEY = 'osu-coach-level'; // { stars, bpm } de lo último que analizaste
   let feedback = {};
   try { feedback = JSON.parse(localStorage.getItem(FB_KEY) || '{}') || {}; } catch { feedback = {}; }
   // "Muy difícil" / "muy fácil" corren un poco las estrellas de lo que se recomienda (los últimos 20 cuentan).
@@ -616,7 +630,9 @@
   }
   const recBlocks = []; // cada lista de recomendaciones en pantalla: { db, level, exclude, sections }
   // Igual que L.recommend, pero sacando los mapas que ya marcaste y con las estrellas corridas por tu feedback.
-  function recs(db, weak, level, exclude) {
+  // saveLevel: recordar este nivel para prellenar "Quiero practicar:" (no cuando lo escribiste ahí mismo).
+  function recs(db, weak, level, exclude, saveLevel = true) {
+    if (saveLevel) try { localStorage.setItem(LEVEL_KEY, JSON.stringify({ stars: level.stars, bpm: level.bpm })); } catch { /* no pasa nada */ }
     const ex = new Set([...exclude, ...Object.keys(feedback)]);
     const sections = L.recommend(db.recDb, weak, { ...level, stars: level.stars + starNudge() }, { perFocus: 4, exclude: ex, owned: db.owned, pct: db.pct });
     const block = { db, level, exclude, sections }, nudge = starNudge();
@@ -1014,6 +1030,7 @@
   const fget = (f, m) => (f.get ? f.get(m) : m[f.key]);
 
   async function initSimilar() {
+    fillLevel();
     if (similarState.ready) return renderSimilar();
     similarState.ready = true;
     $('#p-result').innerHTML = `<div class="muted" style="font-weight:700;margin:4px 0 12px">${t('Cargando la base de mapas…')}</div>${skeletonCards(6)}`;
@@ -1043,6 +1060,30 @@
     };
     renderFilters();
     renderSimilar();
+    initSkill(db);
+  }
+
+  // ---------- buscar por habilidad ("Quiero practicar:") ----------
+  const SKILLS = ['streams', 'stamina', 'stream-speed', 'bursts', 'jumps', 'big-jumps', 'sharp-angles', 'wide-angles', 'mid-angles', 'sliders', 'rhythm-misses', 'reading', 'endurance'];
+  let skillTyped = false; // si ya escribiste tu nivel, no se pisa
+  // Nivel: el de tus últimos análisis (replay, análisis completo o perfil), si hay.
+  function fillLevel() {
+    if (skillTyped) return;
+    let lv = null;
+    try { lv = JSON.parse(localStorage.getItem(LEVEL_KEY) || 'null'); } catch { lv = null; }
+    if (lv?.stars) { $('#kStars').value = f1(lv.stars); $('#kBpm').value = Math.round(lv.bpm); }
+    $('#kHint').textContent = lv?.stars ? t('Tu nivel sale de lo último que analizaste. Cambialo si querés.') : t('Poné tus estrellas y BPM de siempre (o analizá un replay y se completan solos).');
+  }
+  function initSkill(db) {
+    const sel = $('#kFocus'), stars = $('#kStars'), bpm = $('#kBpm');
+    sel.innerHTML = SKILLS.map((id) => `<option value="${id}">${esc(t(L.FOCUS[id].label))}</option>`).join('');
+    stars.oninput = bpm.oninput = () => { skillTyped = true; };
+    $('#kForm').onsubmit = (e) => {
+      e.preventDefault();
+      const level = { stars: Number(stars.value) || 4.5, bpm: Number(bpm.value) || 180 };
+      const weak = [{ id: sel.value, weight: 1, count: 1, findings: [] }];
+      $('#k-result').innerHTML = recSections(recs(db, weak, level, [], false), t('Para practicar'), t('un poco más fácil que tu nivel: así se entrena mejor'));
+    };
   }
 
   function addRef(m) {

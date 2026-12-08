@@ -19,19 +19,22 @@ export const FOCUS = {
   'aim-misses':   { label: 'Precisión de aim', traits: { jumps: 1, bigJumps: 0.5 }, bpm: 0.95, stars: -0.4 },
   'rhythm-misses':{ label: 'Lectura de ritmo', traits: { rhythm: 1, bursts: 0.4 }, bpm: 1, stars: -0.4 },
   endurance:      { label: 'Aguante en mapas largos', traits: { density: 0.5 }, bpm: 0.95, stars: -0.5, minLength: 240 },
+  // Lectura: mapas cargados de notas en pantalla, con ritmos que cambian y AR alto (no sale del análisis: se elige a mano).
+  reading:        { label: 'Lectura (mapas cargados, AR alto)', traits: { density: 1, rhythm: 0.8, ar: 0.5, svVariety: 0.3 }, bpm: 1, stars: -0.3 },
 };
 const SEVERITY = { alta: 3, media: 2, baja: 1, info: 1 };
 
-const TRAITS = ['streams', 'maxStream', 'avgStream', 'bursts', 'jumps', 'bigJumps', 'jumpSpacing', 'sharpAngles', 'wideAngles', 'sliders', 'svVariety', 'rhythm', 'density'];
+const TRAITS = ['streams', 'maxStream', 'avgStream', 'bursts', 'jumps', 'bigJumps', 'jumpSpacing', 'sharpAngles', 'wideAngles', 'sliders', 'svVariety', 'rhythm', 'density', 'ar'];
+const trait = (m, t) => m.style[t] ?? m[t] ?? 0; // casi todo está en style; AR está en el mapa
 
 // Percentil (0-1) de cada rasgo de cada mapa dentro de la base: "este mapa tiene más streams que el 90% de los mapas".
 export function buildPercentiles(db) {
   const pct = new Map(db.map((m) => [m, {}]));
   for (const t of TRAITS) {
-    const sorted = db.map((m) => m.style[t]).sort((a, b) => a - b);
+    const sorted = db.map((m) => trait(m, t)).sort((a, b) => a - b);
     for (const m of db) {
       let lo = 0, hi = sorted.length;
-      while (lo < hi) { const mid = (lo + hi) >> 1; if (sorted[mid] < m.style[t]) lo = mid + 1; else hi = mid; }
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (sorted[mid] < trait(m, t)) lo = mid + 1; else hi = mid; }
       pct.get(m)[t] = lo / sorted.length;
     }
   }
