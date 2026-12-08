@@ -109,6 +109,7 @@
     $$('.tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === tab));
     if (tab === 'parecidos') initSimilar();
     if (tab === 'descargas') renderPack();
+    if (tab === 'pack') renderShared();
     if (tab !== 'analizar') state.viewer?.pause();
     $('nav').classList.remove('open'); // menú de pantallas chicas
   }
@@ -277,6 +278,7 @@
       <div class="note">${t('Los mapas se bajan de <b>osu.direct</b> (un espejo de osu!): no hace falta iniciar sesión. Si el navegador pregunta si permitís varias descargas, decile que sí.')}</div>
       <div class="packbar">
         <button class="btn pri" id="packAll">${t('⬇ Descargar todos ({n})', { n: pack.length })}</button>
+        <button class="btn" id="packShare">${t('🔗 Compartir pack')}</button>
         <button class="btn" id="packCopy">${t('Copiar links')}</button>
         <button class="btn" id="packClear">${t('Vaciar pack')}</button>
         <span class="muted" id="packStatus" style="font-weight:700"></span>
@@ -284,7 +286,7 @@
       ${pack.map((p, i) => `
         <div class="pitem" data-i="${i}">
           <div class="cv" style="background-image:url('${cover(p.setId, 'list')}')"></div>
-          <div style="min-width:0"><div class="t">${esc(p.artist)} - ${esc(p.title)}</div><div class="v">[${esc(p.version)}] · ★${f2(p.stars)}</div></div>
+          <div style="min-width:0">${packLabel(p)}</div>
           <div></div>
           <div class="acts">
             <a href="${mirror(p.setId)}" data-dl="${i}">⬇ .osz</a>
@@ -303,25 +305,103 @@
       const dl = e.target.closest('[data-dl]');
       if (dl) dl.closest('.pitem').classList.add('done');
     };
-    // Descarga en tanda: un iframe oculto por mapa, de a uno cada 2.5 s (para no saturar a osu!)
-    $('#packAll').onclick = async () => {
-      const btn = $('#packAll'); btn.disabled = true;
-      for (let i = 0; i < pack.length; i++) {
-        $('#packStatus').textContent = t('Bajando {i} de {n}…', { i: i + 1, n: pack.length });
-        if (state.desktop) { // la app los baja uno por uno y osu! los importa
-          if (await desktopDownload(pack[i].setId)) $(`.pitem[data-i="${i}"]`)?.classList.add('done');
-          continue;
-        }
-        const f = document.createElement('iframe');
-        f.style.display = 'none';
-        f.src = mirror(pack[i].setId);
-        document.body.appendChild(f);
-        setTimeout(() => f.remove(), 60000);
-        $(`.pitem[data-i="${i}"]`)?.classList.add('done');
-        await new Promise((r) => setTimeout(r, 2500));
+    $('#packAll').onclick = () => downloadAll(pack, box, $('#packAll'), $('#packStatus'));
+    $('#packShare').onclick = () => sharePack(pack);
+  }
+
+  // Descarga en tanda: un iframe oculto por mapa, de a uno cada 2.5 s (para no saturar a osu!)
+  async function downloadAll(list, box, btn, status) {
+    btn.disabled = true;
+    for (let i = 0; i < list.length; i++) {
+      status.textContent = t('Bajando {i} de {n}…', { i: i + 1, n: list.length });
+      if (state.desktop) { // la app los baja uno por uno y osu! los importa
+        if (await desktopDownload(list[i].setId)) $(`.pitem[data-i="${i}"]`, box)?.classList.add('done');
+        continue;
       }
-      $('#packStatus').textContent = t('Listo. Si alguno no bajó, tocá su ⬇ .osz.');
-      btn.disabled = false;
+      const f = document.createElement('iframe');
+      f.style.display = 'none';
+      f.src = mirror(list[i].setId);
+      document.body.appendChild(f);
+      setTimeout(() => f.remove(), 60000);
+      $(`.pitem[data-i="${i}"]`, box)?.classList.add('done');
+      await new Promise((r) => setTimeout(r, 2500));
+    }
+    status.textContent = t('Listo. Si alguno no bajó, tocá su ⬇ .osz.');
+    btn.disabled = false;
+  }
+
+  // Nombre de un mapa del pack; si no lo conocemos (no está en la base), al menos su número.
+  const packLabel = (p) => (p.title
+    ? `<div class="t">${esc(p.artist)} - ${esc(p.title)}</div><div class="v">[${esc(p.version)}] · ★${f2(p.stars)}</div>`
+    : `<div class="t">${t('Mapa #{x}', { x: esc(p.setId) })}</div><div class="v">${t('no está en la base de osu!coach')}</div>`);
+
+  // ---------- pack compartido por link: #/pack?m=<set>-<mapa>.<set>-<mapa>... (números en base 36) ----------
+  // Todo va adentro del link: sin cuentas ni servidor. Quien lo abre ve los mapas y puede bajarlos.
+  const SITE = 'https://osu-coach.osucoach.workers.dev/';
+  const MAX_SHARED = 300;
+  function packLink(list) {
+    const code = list.map((p) => p.setId.toString(36) + (p.beatmapId ? `-${Number(p.beatmapId).toString(36)}` : '')).join('.');
+    // En la página (publicada o local) el link apunta a ella misma; en la app, a la página publicada.
+    const base = /^https?:$/.test(location.protocol) && !state.desktop ? location.origin + location.pathname : SITE;
+    return `${base}#/pack?m=${code}`;
+  }
+  async function sharePack(list) {
+    const url = packLink(list);
+    try { await navigator.clipboard.writeText(url); notify(t('🔗 Link del pack copiado: pegalo donde quieras')); }
+    catch { prompt(t('Copiá este link:'), url); }
+  }
+  // Lee el link: solo números (base 36), nada más. Devuelve [{ setId, beatmapId }].
+  function readPackLink() {
+    const code = (location.hash.match(/[?&]m=([0-9a-z.-]*)/i) || [])[1] || '';
+    const out = [], seen = new Set();
+    for (const tok of code.toLowerCase().split('.').slice(0, MAX_SHARED)) {
+      const mm = tok.match(/^([0-9a-z]{1,8})(?:-([0-9a-z]{1,8}))?$/);
+      if (!mm) continue;
+      const setId = parseInt(mm[1], 36), beatmapId = mm[2] ? parseInt(mm[2], 36) : null;
+      if (!Number.isSafeInteger(setId) || setId <= 0 || seen.has(setId)) continue;
+      if (beatmapId != null && !(Number.isSafeInteger(beatmapId) && beatmapId > 0)) continue;
+      seen.add(setId); out.push({ setId, beatmapId });
+    }
+    return out;
+  }
+  async function renderShared() {
+    const box = $('#sharedBox');
+    const ids = readPackLink();
+    if (!ids.length) { box.innerHTML = `<div class="empty">${t('Este link no tiene mapas (o está cortado).')}</div>`; return; }
+    box.innerHTML = skeletonCards(3);
+    let db = null;
+    try { db = await loadDb(); } catch (e) { console.error(e); }
+    const bySet = db ? new Map(db.all.map((m) => [m.setId, m])) : new Map();
+    const list = ids.map(({ setId, beatmapId }) => {
+      const m = (beatmapId && db?.byId.get(beatmapId)) || bySet.get(setId);
+      return m && m.setId === setId
+        ? { setId, beatmapId: m.beatmapId ?? beatmapId, artist: m.artist, title: m.title, version: m.version, stars: m.stars, md5: m.md5 }
+        : { setId, beatmapId };
+    });
+    box.innerHTML = `
+      <div class="note">${t('Alguien te pasó este pack. Podés bajar todos los mapas juntos o sumarlos a tu propio pack.')}</div>
+      <div class="packbar">
+        <button class="btn pri" id="sharedAll">${t('⬇ Descargar todos ({n})', { n: list.length })}</button>
+        <button class="btn" id="sharedAdd">${t('+ Agregar a mi pack')}</button>
+        <span class="muted" id="sharedStatus" style="font-weight:700"></span>
+      </div>
+      ${list.map((p, i) => `
+        <div class="pitem" data-i="${i}">
+          <div class="cv" style="background-image:url('${cover(p.setId, 'list')}')"></div>
+          <div style="min-width:0">${packLabel(p)}</div>
+          <div></div>
+          <div class="acts">
+            <a href="${mirror(p.setId)}" data-dl="${i}">⬇ .osz</a>
+            ${p.beatmapId ? `<a href="osu://b/${p.beatmapId}">osu!direct</a>` : ''}
+          </div>
+        </div>`).join('')}`;
+    box.onclick = (e) => { const dl = e.target.closest('[data-dl]'); if (dl) dl.closest('.pitem').classList.add('done'); };
+    $('#sharedAll').onclick = () => downloadAll(list, box, $('#sharedAll'), $('#sharedStatus'));
+    $('#sharedAdd').onclick = () => {
+      const before = pack.length;
+      addToPack(list);
+      const n = pack.length - before;
+      notify(n > 1 ? t('✓ {n} mapas agregados a tu pack', { n }) : n ? t('✓ 1 mapa agregado a tu pack') : t('Ya tenías todos estos mapas en tu pack'));
     };
   }
 
