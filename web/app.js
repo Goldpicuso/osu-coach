@@ -1245,7 +1245,7 @@
     setVolume(volume, 'init');
     await checkLocal();
     renderUser();
-    if (state.desktop) { renderOsuDir(); checkUpdate(); $('#appLink').hidden = true; }
+    if (state.desktop) { renderOsuDir(); checkUpdate(); $('#appLink').hidden = true; $('#appSection').hidden = true; }
     if (loginMsg) $('#uStatus').textContent = loginMsg;
     // Con la sesión iniciada, "Tu perfil" se carga solo con tus top plays.
     if (me && location.hash.startsWith('#/perfil')) { uInput.value = me.username; runProfile(me.username); }
