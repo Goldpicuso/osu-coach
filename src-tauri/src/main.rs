@@ -287,10 +287,71 @@ fn safe_name(s: &str) -> bool {
     !s.is_empty() && !s.contains("..") && !s.contains('/') && !s.contains('\\')
 }
 
-fn replay_dirs() -> Vec<PathBuf> {
+// Replays exportados (F2 en stable, "exportar" en lazer) y bajados de otros jugadores.
+fn export_dirs() -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> = osu_dir().iter().map(|o| o.join("Replays")).collect();
     v.extend(lazer_dir("exports"));
     v
+}
+// osu! stable guarda acá cada partida que terminás: <md5 del mapa>-<fecha FILETIME de Windows>.osr
+fn data_r() -> Option<PathBuf> {
+    osu_dir().map(|o| o.join("Data").join("r")).filter(|d| d.is_dir())
+}
+fn replay_dirs() -> Vec<PathBuf> {
+    let mut v = export_dirs();
+    v.extend(data_r());
+    v
+}
+
+/// La fecha sale del nombre del archivo (mirar la fecha de miles de archivos es lento en algunos discos).
+fn ticks_ms(name: &str) -> Option<u64> {
+    let t: u64 = name.strip_suffix(".osr")?.rsplit('-').next()?.parse().ok()?;
+    t.checked_sub(116_444_736_000_000_000).map(|x| x / 10_000) // FILETIME de Windows (desde 1601)
+}
+
+struct Rep {
+    path: PathBuf,
+    mtime: u64,
+    md5: Option<String>, // mapa (solo en Data/r, por el nombre)
+}
+
+/// Todas tus partidas, la más nueva primero.
+fn list_replays() -> Vec<Rep> {
+    let mut out = vec![];
+    if let Some(d) = data_r() {
+        for e in fs::read_dir(&d).into_iter().flatten().flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            if let Some(ms) = ticks_ms(&name) {
+                out.push(Rep { path: e.path(), mtime: ms, md5: name.split('-').next().map(str::to_string) });
+            }
+        }
+    }
+    for d in export_dirs() {
+        let mut v = vec![];
+        walk(&d, &mut v);
+        for p in v.into_iter().filter(|p| p.extension().map(|e| e.eq_ignore_ascii_case("osr")).unwrap_or(false)) {
+            let mtime = fs::metadata(&p).map(|m| mtime_ms(&m)).unwrap_or(0);
+            out.push(Rep { path: p, mtime, md5: None });
+        }
+    }
+    out.sort_by(|a, b| b.mtime.cmp(&a.mtime));
+    out
+}
+
+/// "Artista - Título [Dificultad]" desde el .osu que tenés.
+fn map_name(md5: &str) -> Option<String> {
+    if INDEX.read().unwrap().is_none() { lookup(""); } // al abrir la app: esperar a que esté el índice
+    let path = INDEX.read().ok()?.as_ref()?.by_md5.get(md5)?.clone();
+    let text = String::from_utf8_lossy(&fs::read(path).ok()?).into_owned();
+    let get = |k: &str| text.lines().find_map(|l| l.strip_prefix(k)).map(|v| v.trim().to_string());
+    Some(format!("{} - {} [{}]", get("Artist:")?, get("Title:")?, get("Version:")?))
+}
+
+fn rep_json(r: &Rep) -> Value {
+    let name = r.md5.as_deref().and_then(map_name)
+        .or_else(|| r.md5.is_none().then(|| r.path.file_stem().map(|s| s.to_string_lossy().into_owned())).flatten())
+        .unwrap_or_else(|| "Partida (mapa que no está en tu carpeta)".into());
+    json!({ "id": hex(&r.path.to_string_lossy()), "name": name, "mtime": r.mtime, "mine": r.md5.is_some() })
 }
 
 // ---------- API local ----------
@@ -334,22 +395,12 @@ fn api(app: &AppHandle, req: &Request<Vec<u8>>, parts: &[String], query: &str) -
         }
         "replays" => {
             let limit = query.split('&').find_map(|kv| kv.strip_prefix("limit=")).and_then(|v| v.parse().ok()).unwrap_or(50usize);
-            let mut all = vec![];
-            for d in replay_dirs() {
-                let mut v = vec![];
-                walk(&d, &mut v);
-                all.extend(v.into_iter().filter(|p| p.extension().map(|e| e.eq_ignore_ascii_case("osr")).unwrap_or(false)));
-            }
-            let mut out: Vec<(u64, PathBuf)> = all.into_iter().map(|p| (fs::metadata(&p).map(|m| mtime_ms(&m)).unwrap_or(0), p)).collect();
-            out.sort_by(|a, b| b.0.cmp(&a.0));
-            let total = out.len();
-            let list: Vec<Value> = out.into_iter().take(limit).map(|(mt, p)| json!({
-                "id": hex(&p.to_string_lossy()),
-                "name": p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default(),
-                "mtime": mt,
-            })).collect();
-            json_res(200, json!({ "replays": list, "total": total }))
+            let all = list_replays();
+            let list: Vec<Value> = all.iter().take(limit).map(rep_json).collect();
+            json_res(200, json!({ "replays": list, "total": all.len() }))
         }
+        // La partida más nueva (la página pregunta cada pocos segundos para avisarte cuando terminás un mapa).
+        "latest" => json_res(200, json!({ "replay": list_replays().first().map(rep_json) })),
         "replay" => {
             let Some(p) = unhex(arg).map(PathBuf::from) else { return empty(400) };
             let ok = p.extension().map(|e| e.eq_ignore_ascii_case("osr")).unwrap_or(false)

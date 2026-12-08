@@ -193,7 +193,7 @@
     $('#recentBox').hidden = false;
     $('#recent').innerHTML = replays.map((r) => {
       const d = new Date(r.mtime);
-      return `<div class="ritem" data-id="${r.id}"><span class="n">${esc(r.name)}</span><span class="d">${d.toLocaleDateString()} ${d.toLocaleTimeString().slice(0, 5)}</span></div>`;
+      return `<div class="ritem" data-id="${r.id}"><span class="n">${esc(r.name)}</span><span class="d">${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}</span></div>`;
     }).join('');
     $('#recent').onclick = async (e) => {
       const it = e.target.closest('.ritem'); if (!it) return;
@@ -739,6 +739,7 @@
     // 1) leer los replays y ver de quién son (puede haber replays de otros jugadores en la carpeta)
     const read = [];
     let skipped = 0;
+    const seen = new Set(); // la misma partida puede estar en Data\r y exportada en Replays
     for (let i = 0; i < items.length; i++) {
       status.textContent = `Leyendo ${i + 1} de ${items.length}…`;
       bar.style.width = `${(i / items.length) * 30}%`;
@@ -747,6 +748,9 @@
         const bytes = await items[i].load();
         const rep = await L.readReplay(bytes);
         if (rep.ruleset !== 0 || !rep.score.replay?.frames?.length) { skipped++; continue; }
+        const key = `${rep.md5}|${rep.player}|${rep.score.info.totalScore}|${+new Date(rep.score.info.date)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
         read.push({ rep, bytes, name: items[i].name });
       } catch { skipped++; }
     }
@@ -1226,6 +1230,39 @@
     else if (r.error) notify(r.error, 6000);
   });
 
+  // ---------- terminaste un mapa (app de escritorio) ----------
+  // osu! guarda cada partida en Data\r; la app pregunta cada pocos segundos cuál es la más nueva.
+  function watchPlays() {
+    let last = null;
+    const poll = async () => {
+      const { replay } = await fetch(apiUrl('latest')).then((r) => r.json()).catch(() => ({}));
+      if (replay && (!last || replay.mtime > last.mtime)) {
+        if (last && replay.id !== last.id && replay.mine) showPlayCard(replay).catch(() => {});
+        last = replay;
+      }
+      setTimeout(poll, document.hidden ? 8000 : 4000);
+    };
+    poll();
+  }
+
+  async function showPlayCard(r) {
+    const bytes = await (await fetch(apiUrl(`replay/${r.id}`))).arrayBuffer();
+    const rep = await L.readReplay(bytes);
+    if (rep.ruleset !== 0) return; // solo osu!standard
+    const info = rep.score.info;
+    $('#playCard')?.remove();
+    document.body.insertAdjacentHTML('beforeend', `<div id="playCard" class="playcard">
+      <button class="x" title="Cerrar">✕</button>
+      <small>Terminaste un mapa</small>
+      <b>${esc(r.name)}</b>
+      <span>${f2((info.accuracy ?? 0) * 100)}% · ${info.countMiss ?? 0}✕ · ${info.maxCombo ?? 0}x</span>
+      <button class="btn pri go">Ver qué fallé</button></div>`);
+    const card = $('#playCard');
+    $('.x', card).onclick = () => card.remove();
+    $('.go', card).onclick = () => { card.remove(); location.hash = '#/analizar'; openReplay(bytes, r.name); };
+    loadRecent().catch(() => {}); // que aparezca también en "Recientes"
+  }
+
   // ---------- versión nueva de la app ----------
   async function checkUpdate() {
     const u = await fetch(apiUrl('update')).then((r) => r.json()).catch(() => ({}));
@@ -1245,7 +1282,7 @@
     setVolume(volume, 'init');
     await checkLocal();
     renderUser();
-    if (state.desktop) { renderOsuDir(); checkUpdate(); $('#appLink').hidden = true; $('#appSection').hidden = true; }
+    if (state.desktop) { renderOsuDir(); checkUpdate(); watchPlays(); $('#appLink').hidden = true; $('#appSection').hidden = true; }
     if (loginMsg) $('#uStatus').textContent = loginMsg;
     // Con la sesión iniciada, "Tu perfil" se carga solo con tus top plays.
     if (me && location.hash.startsWith('#/perfil')) { uInput.value = me.username; runProfile(me.username); }
