@@ -40,6 +40,15 @@
     e.preventDefault();
     desktopDownload(a.href.split('/').pop());
   }, true);
+  // App de escritorio: los demás links de afuera (Discord, Ko-fi, osu.ppy.sh...) se abren en tu navegador.
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href^="http"]');
+    if (!a || !state.desktop || e.defaultPrevented) return;
+    e.preventDefault();
+    fetch(apiUrl(`open?url=${encodeURIComponent(a.href)}`)).then((r) => r.json())
+      .then((r) => { if (!r.ok) notify(err(r.error) || t('No se pudo abrir el link.')); })
+      .catch(() => notify(t('No se pudo abrir el link.')));
+  }, true);
   const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)] ?? 0; };
   const tick = () => new Promise((r) => setTimeout(r, 0));
 

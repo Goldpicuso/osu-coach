@@ -371,6 +371,15 @@ fn api(app: &AppHandle, req: &Request<Vec<u8>>, parts: &[String], query: &str) -
             Err(e) => json_res(500, json!({ "error": e })),
         },
         "download" => download(app, arg),
+        // Links de afuera (Discord, Ko-fi, osu.ppy.sh...): se abren en tu navegador. Solo http/https.
+        "open" => {
+            let url = query.split('&').find_map(|kv| kv.strip_prefix("url=")).map(pct_decode).unwrap_or_default();
+            if !(url.starts_with("https://") || url.starts_with("http://")) { return json_res(400, json!({ "error": "Link no válido." })); }
+            match app.opener().open_url(url, None::<&str>) {
+                Ok(()) => json_res(200, json!({ "ok": true })),
+                Err(e) => json_res(500, json!({ "error": e.to_string() })),
+            }
+        }
         "pickosu" => pick_osu(app),
         "update" => check_update(app),
         "update-install" => install_update(app),

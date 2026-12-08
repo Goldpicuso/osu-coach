@@ -408,6 +408,8 @@
     'Elegir carpeta': 'Choose folder',
     'Cerrar': 'Close',
     'Terminaste un mapa': 'You finished a map',
+    'No se pudo abrir el link.': 'Couldn’t open the link.',
+    'Link no válido.': 'Invalid link.',
     '💡 Esto aparece solo cuando terminás un mapa. Si fallás, guardá el replay desde la pantalla de fail y abrilo en Analizar replay.': '💡 This only shows up when you finish a map. If you fail, save the replay from the fail screen and open it in Analyze replay.',
     'Ver qué fallé': 'See what I missed',
     'Hay una versión nueva de osu!sensei ({x}). Se instala en segundos y la app se vuelve a abrir.': 'There’s a new version of osu!sensei ({x}). It installs in seconds and the app reopens.',
