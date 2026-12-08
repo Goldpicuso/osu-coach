@@ -1065,6 +1065,9 @@
 
   // ---------- buscar por habilidad ("Quiero practicar:") ----------
   const SKILLS = ['streams', 'stamina', 'stream-speed', 'bursts', 'jumps', 'big-jumps', 'sharp-angles', 'wide-angles', 'mid-angles', 'sliders', 'rhythm-misses', 'reading', 'endurance'];
+  // Hasta que carga la base de mapas, el botón no recarga la página: avisa que espere.
+  let skillPending = false;
+  $('#kForm').onsubmit = (e) => { e.preventDefault(); skillPending = true; $('#k-result').innerHTML = `<div class="muted" style="font-weight:700;margin:12px 0">${t('Cargando la base de mapas…')}</div>`; };
   let skillTyped = false; // si ya escribiste tu nivel, no se pisa
   // Nivel: el de tus últimos análisis (replay, análisis completo o perfil), si hay.
   function fillLevel() {
@@ -1084,6 +1087,7 @@
       const weak = [{ id: sel.value, weight: 1, count: 1, findings: [] }];
       $('#k-result').innerHTML = recSections(recs(db, weak, level, [], false), t('Para practicar'), t('un poco más fácil que tu nivel: así se entrena mejor'));
     };
+    if (skillPending) $('#kForm').requestSubmit(); // lo tocaste mientras cargaba: se busca ahora
   }
 
   function addRef(m) {
