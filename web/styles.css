@@ -85,6 +85,7 @@ footer #osuDir a { color: var(--muted); }
 #notify.on { opacity: 1; transform: translate(-50%, 0); }
 .osubar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 16px 0 0; padding: 12px 16px;
   border-radius: var(--radius); background: var(--pink-soft); border: 1px solid var(--pink); font-weight: 600; }
+footer .applink { margin-left: 12px; padding: 3px 10px; border-radius: 99px; background: var(--pink); color: #fff !important; }
 footer .discord { margin-left: 12px; padding: 3px 10px; border-radius: 99px; background: #5865f2; color: #fff !important; }
 
 /* zona para soltar */

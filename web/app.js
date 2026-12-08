@@ -708,7 +708,7 @@
         };
         show(currentSkin);
       }).catch(() => {});
-    } else $('#skinLocal').innerHTML = '<button disabled>Disponible en la app de escritorio</button>';
+    } else $('#skinLocal').innerHTML = '<a class="btn" href="https://github.com/Goldpicuso/osu-coach/releases/latest" target="_blank" rel="noopener">Tus skins: en la app de escritorio ⬇</a>';
     if (currentSkin) show(currentSkin);
     else if (!skinLoaded) {
       skinLoaded = true;
@@ -1226,12 +1226,26 @@
     else if (r.error) notify(r.error, 6000);
   });
 
+  // ---------- versión nueva de la app ----------
+  async function checkUpdate() {
+    const u = await fetch(apiUrl('update')).then((r) => r.json()).catch(() => ({}));
+    if (!u.available) return;
+    $('main').insertAdjacentHTML('afterbegin', `<div id="updBar" class="osubar">
+      <span>Hay una versión nueva de osu!coach (${esc(u.version)}). Se instala en segundos y la app se vuelve a abrir.</span>
+      <button class="btn pri" id="updGo">Actualizar</button></div>`);
+    $('#updGo').onclick = async (e) => {
+      e.target.disabled = true; e.target.textContent = 'Actualizando…';
+      const r = await fetch(apiUrl('update-install')).then((x) => x.json()).catch(() => ({ error: 'No se pudo actualizar.' }));
+      notify(r.error || 'Listo', 6000); e.target.disabled = false; e.target.textContent = 'Actualizar';
+    };
+  }
+
   // ---------- inicio ----------
   (async () => {
     setVolume(volume, 'init');
     await checkLocal();
     renderUser();
-    if (state.desktop) renderOsuDir();
+    if (state.desktop) { renderOsuDir(); checkUpdate(); $('#appLink').hidden = true; }
     if (loginMsg) $('#uStatus').textContent = loginMsg;
     // Con la sesión iniciada, "Tu perfil" se carga solo con tus top plays.
     if (me && location.hash.startsWith('#/perfil')) { uInput.value = me.username; runProfile(me.username); }

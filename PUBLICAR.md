@@ -91,7 +91,7 @@ node tools/export-site.js http://127.0.0.1:8787
 ```
 y en otra terminal: `STATIC=1 node tools/serve.js 5180` → http://localhost:5180
 
-## App de escritorio (Tauri) — en construcción
+## App de escritorio (Tauri)
 
 Muestra la misma página (`web/`) y lee sola la carpeta de osu! (`src-tauri/src/main.rs`, el equivalente de
 `tools/serve.js` sin Node). Lo que no está en tu PC (perfil, base de mapas, .osu que no tenés) lo pide a la web publicada.
@@ -105,3 +105,20 @@ Muestra la misma página (`web/`) y lee sola la carpeta de osu! (`src-tauri/src/
 - **Descargas:** los ⬇ .osz los baja la app (osu.direct) y se los pasa a `osu!.exe`, que los importa.
 - Los links externos (osu.ppy.sh, Discord, `osu://`) se abren en el navegador o en osu!, no dentro de la app.
 - Necesita Rust (rustup) y "Desarrollo para el escritorio con C++" de Visual Studio Build Tools.
+
+### Publicar una versión nueva de la app
+
+1. Cambiá la versión: `npm run app:version 0.2.0` (tiene que ser mayor que la publicada), commit y `git push`.
+2. En GitHub → *Actions* → **Publicar app de escritorio** → *Run workflow*. Tarda unos 15 minutos.
+3. Queda en *Releases* (`app-v0.2.0`) con el instalador y `latest.json`. Las apps instaladas muestran
+   "Hay una versión nueva" al abrirse, y el botón "⬇ App para Windows" de la web lleva siempre a la última.
+
+La primera vez se publica la 0.1.0 tal cual (sin cambiar la versión).
+
+**La llave que firma las versiones** está en `C:\Users\Dylan\.tauri\osu-coach.key` (la parte pública va en
+`src-tauri/tauri.conf.json`). Guardá una copia en un lugar seguro (pendrive, Drive): **si se pierde, las apps ya
+instaladas no pueden actualizarse más** (habría que reinstalar a mano). No la subas al repositorio ni la compartas.
+En GitHub va como secreto `TAURI_SIGNING_PRIVATE_KEY` (Settings → Secrets and variables → Actions → New repository
+secret; el valor es el contenido entero del archivo).
+
+Probar el instalador en tu PC sin publicar: `npm run app:build` → `src-tauri/target/release/bundle/nsis/`.

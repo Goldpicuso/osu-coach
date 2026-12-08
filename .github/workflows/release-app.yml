@@ -1,0 +1,46 @@
+# Arma el instalador de la app de escritorio y lo publica en GitHub Releases (gratis, en una PC de GitHub).
+# Cómo usarlo: subí la versión nueva (npm run app:version 0.2.0, commit, git push) y después en GitHub →
+# Actions → "Publicar app de escritorio" → Run workflow. La app avisa sola a quien tenga una versión anterior.
+name: Publicar app de escritorio
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - run: npm ci
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # La llave que firma las versiones (el contenido de ~/.tauri/osu-coach.key). Sin ella la app no acepta la actualización.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        with:
+          tagName: app-v__VERSION__
+          releaseName: osu!coach __VERSION__
+          releaseBody: |
+            Descargá el instalador (`osu!coach_..._x64-setup.exe`) de acá abajo y abrilo.
+            Si Windows dice "Windows protegió tu PC", tocá **Más información → Ejecutar de todas formas** (pasa con las apps gratis que no pagan un certificado).
+            Creado por GoldPicuso.
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true

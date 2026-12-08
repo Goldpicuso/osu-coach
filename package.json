@@ -10,7 +10,8 @@
     "deploy": "wrangler deploy",
     "preview": "wrangler dev",
     "app": "tauri dev",
-    "app:build": "tauri build"
+    "app:build": "tauri build",
+    "app:version": "node tools/app-version.js"
   },
   "keywords": [],
   "author": "",

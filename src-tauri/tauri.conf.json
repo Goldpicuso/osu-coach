@@ -36,6 +36,18 @@
     },
     "publisher": "GoldPicuso",
     "copyright": "© 2026 GoldPicuso",
-    "shortDescription": "osu!coach, creado por GoldPicuso"
+    "shortDescription": "osu!coach, creado por GoldPicuso",
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDU1N0RDQTY0RThCNzMyNDEKUldSQk1yZm9aTXA5VlN1QTNMNmlRZ1l3ekwzdm5DajkrUVBhbGVTS1FYSm0ra2RsNnVxazEyS3gK",
+      "endpoints": [
+        "https://github.com/Goldpicuso/osu-coach/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

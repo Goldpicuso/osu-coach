@@ -17,6 +17,7 @@ use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
+use tauri_plugin_updater::UpdaterExt;
 
 const API: &str = "https://osu-coach-api.osucoach.workers.dev";
 const SITE: &str = "https://osu-coach.osucoach.workers.dev";
@@ -310,6 +311,8 @@ fn api(app: &AppHandle, req: &Request<Vec<u8>>, parts: &[String], query: &str) -
         },
         "download" => download(app, arg),
         "pickosu" => pick_osu(app),
+        "update" => check_update(app),
+        "update-install" => install_update(app),
         "beatmap" if arg.len() == 32 && arg.bytes().all(|c| c.is_ascii_hexdigit()) => {
             if let Some(p) = lookup(arg) {
                 if let Ok(b) = fs::read(&p) {
@@ -471,6 +474,30 @@ fn pick_osu(app: &AppHandle) -> Res {
     json_res(200, json!({ "ok": true, "osuDir": p.to_string_lossy() }))
 }
 
+// ---------- versiones nuevas (GitHub Releases, firmadas con la llave de ~/.tauri/osu-coach.key) ----------
+fn check_update(app: &AppHandle) -> Res {
+    let r = tauri::async_runtime::block_on(async { app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string()) });
+    match r {
+        Ok(Some(u)) => json_res(200, json!({ "available": true, "version": u.version, "current": u.current_version })),
+        Ok(None) => json_res(200, json!({ "available": false })),
+        Err(e) => json_res(200, json!({ "available": false, "error": e })),
+    }
+}
+
+/// Baja el instalador nuevo y lo corre (en Windows cierra la app, actualiza y la vuelve a abrir).
+fn install_update(app: &AppHandle) -> Res {
+    let r: Result<bool, String> = tauri::async_runtime::block_on(async {
+        let Some(u) = app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())? else { return Ok(false) };
+        u.download_and_install(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
+        Ok(true)
+    });
+    match r {
+        Ok(true) => app.restart(),
+        Ok(false) => json_res(200, json!({ "ok": false, "error": "Ya tenés la última versión." })),
+        Err(e) => json_res(200, json!({ "ok": false, "error": format!("No se pudo actualizar: {e}") })),
+    }
+}
+
 /// Links que no son de la app (osu.ppy.sh, Discord, osu://...) se abren afuera, en el navegador o en osu!.
 fn is_internal(url: &tauri::Url) -> bool {
     url.host_str() == Some("coach.localhost") || ["coach", "about", "blob", "data"].contains(&url.scheme())
@@ -516,6 +543,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .register_asynchronous_uri_scheme_protocol("coach", |ctx, req, responder| {
             let app = ctx.app_handle().clone();
             std::thread::spawn(move || responder.respond(handle(&app, &req)));
