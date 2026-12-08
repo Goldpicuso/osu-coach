@@ -861,8 +861,14 @@
     { key: 'pending', label: 'Pending', has: ['pending', 'wip'] },
   ];
   const DEFAULT_STATUS = ['ranked', 'loved'];
-  const similarState = { refs: [], filters: {}, onlyOwned: false, ready: false, status: new Set(DEFAULT_STATUS) };
+  const similarState = { refs: [], filters: {}, onlyOwned: false, ready: false, status: new Set(DEFAULT_STATUS), text: '' };
   const statusOk = (m) => !m.status || STATUSES.some((s) => similarState.status.has(s.key) && s.has.includes(m.status));
+  // Búsqueda por texto: sin importar tildes ni mayúsculas, en artista, título, dificultad y mapper.
+  const fold = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const textOf = (m) => (m._txt ??= fold(`${m.artist} ${m.title} ${m.version} ${m.creator}`));
+  const wordsOf = (q) => fold(q).split(/\s+/).filter(Boolean);
+  const textOk = (m, words) => words.every((w) => textOf(m).includes(w));
+  const inRange = (v, r) => !r || (v >= r[0] && v <= r[1]);
   const fget = (f, m) => (f.get ? f.get(m) : m[f.key]);
 
   async function initSimilar() {
@@ -879,14 +885,20 @@
     input.oninput = () => {
       const q = input.value.trim().toLowerCase();
       if (q.length < 2) { sug.hidden = true; return; }
-      const words = q.split(/\s+/);
-      const hits = similarState.pool.filter((m) => { const n = nameOf(m).toLowerCase(); return words.every((w) => n.includes(w)); })
+      const words = wordsOf(q);
+      const hits = similarState.pool.filter((m) => textOk(m, words))
         .sort((a, b) => (b.owned - a.owned) || ((b.playcount ?? 0) - (a.playcount ?? 0))).slice(0, 14);
       sug.innerHTML = hits.map((m) => `<div data-md5="${m.md5}"><span>${esc(nameOf(m))}</span><small>★${f2(m.stars)}${m.owned ? ' · ✓' : ''}</small></div>`).join('') || `<div><span class="muted">${t('Sin resultados')}</span></div>`;
       sug.hidden = false;
     };
     sug.onclick = (e) => { const d = e.target.closest('[data-md5]'); if (!d) return; addRef(db.byMd5.get(d.dataset.md5)); input.value = ''; sug.hidden = true; };
     document.addEventListener('click', (e) => { if (!e.target.closest('#pSearch')) sug.hidden = true; });
+    // filtro de texto sobre los resultados (o sobre toda la base, si no elegiste un mapa)
+    let textTimer;
+    $('#pText').oninput = (e) => {
+      clearTimeout(textTimer);
+      textTimer = setTimeout(() => { similarState.text = e.target.value; renderSimilar(); }, 200);
+    };
     renderFilters();
     renderSimilar();
   }
@@ -927,7 +939,7 @@
       if (st.has(k)) { if (st.size > 1) st.delete(k); } else st.add(k); // al menos uno queda prendido
       renderFilters(); renderSimilar();
     };
-    $('#pReset').onclick = () => { similarState.filters = {}; similarState.onlyOwned = false; similarState.status = new Set(DEFAULT_STATUS); renderFilters(); renderSimilar(); };
+    $('#pReset').onclick = () => { similarState.filters = {}; similarState.onlyOwned = false; similarState.status = new Set(DEFAULT_STATUS); similarState.text = ''; $('#pText').value = ''; renderFilters(); renderSimilar(); };
   }
 
   // Ventanita de cada filtro: histograma + dos deslizadores + números
@@ -976,8 +988,9 @@
     renderRefs();
     const out = $('#p-result');
     if (!similarState.ready) return;
-    if (!similarState.refs.length) {
-      out.innerHTML = `<div class="empty" style="margin-top:10px">${t('Buscá un mapa arriba (o tocá "parecidos" en cualquier tarjeta) para ver mapas con el mismo estilo.')}</div>`;
+    const words = wordsOf(similarState.text);
+    if (!similarState.refs.length && !words.length) {
+      out.innerHTML = `<div class="empty" style="margin-top:10px">${t('Buscá un mapa arriba (o tocá "parecidos" en cualquier tarjeta) para ver mapas con el mismo estilo, o escribí en el filtro de texto para buscar en toda la base.')}</div>`;
       return;
     }
     let pool = similarState.pool;
@@ -985,7 +998,17 @@
     if (fy) pool = pool.filter((m) => { const y = yr.get(m); return y != null && y >= fy[0] && y <= fy[1]; });
     if (similarState.onlyOwned) pool = pool.filter((m) => m.owned);
     pool = pool.filter(statusOk);
+    if (words.length) pool = pool.filter((m) => textOk(m, words));
     const { year, ...filters } = similarState.filters;
+    // Solo texto (sin mapa de referencia): los que coinciden, los más jugados primero.
+    if (!similarState.refs.length) {
+      const hits = pool.filter((m) => FILTERS.every((f) => f.key === 'year' || inRange(fget(f, m), filters[f.key])))
+        .sort((a, b) => (b.playcount ?? 0) - (a.playcount ?? 0));
+      out.innerHTML = hits.length
+        ? `<div class="muted" style="font-weight:700;margin:4px 0 12px">${t('Mostrando {n} de {m} mapas que coinciden', { n: Math.min(40, hits.length), m: hits.length })}</div><div class="maps">${hits.slice(0, 40).map((m) => mapCard(m)).join('')}</div>`
+        : `<div class="empty">${t('Ningún mapa coincide con ese texto y esos filtros.')}</div>`;
+      return;
+    }
     const res = L.findSimilar(pool, L.averageVector(similarState.refs), {
       filters: { ...filters, exclude: new Set(similarState.refs.map((r) => r.md5)) }, limit: 40, scales: similarState.scales,
     });

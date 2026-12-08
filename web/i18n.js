@@ -273,8 +273,11 @@
     'Estado del mapa en osu!': 'Map status on osu!',
     'Solo los que tengo': 'Only maps I have',
     'Sacar todos los filtros': 'Clear all filters',
-    'Buscá un mapa arriba (o tocá "parecidos" en cualquier tarjeta) para ver mapas con el mismo estilo.':
-      'Search for a map above (or click "similar" on any card) to see maps with the same style.',
+    'Buscá un mapa arriba (o tocá "parecidos" en cualquier tarjeta) para ver mapas con el mismo estilo, o escribí en el filtro de texto para buscar en toda la base.':
+      'Search for a map above (or click "similar" on any card) to see maps with the same style, or type in the text filter to search the whole database.',
+    'Filtrá por artista, título, mapper o dificultad…': 'Filter by artist, title, mapper or difficulty…',
+    'Mostrando {n} de {m} mapas que coinciden': 'Showing {n} of {m} matching maps',
+    'Ningún mapa coincide con ese texto y esos filtros.': 'No map matches that text and those filters.',
     '{n} mapas · de {m} en la base': '{n} maps · out of {m} in the database',
     'Ningún mapa cumple esos filtros. Probá abrir un poco los rangos.': 'No map matches those filters. Try widening the ranges a bit.',
 
