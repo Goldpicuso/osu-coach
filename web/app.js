@@ -1428,7 +1428,8 @@
       <small>${t('Terminaste un mapa')}</small>
       <b>${esc(r.name)}</b>
       <span>${f2((info.accuracy ?? 0) * 100)}% · ${info.countMiss ?? 0}✕ · ${info.maxCombo ?? 0}x</span>
-      <button class="btn pri go">${t('Ver qué fallé')}</button></div>`);
+      <button class="btn pri go">${t('Ver qué fallé')}</button>
+      <p class="fyi">${t('💡 Esto aparece solo cuando terminás un mapa. Si fallás, guardá el replay desde la pantalla de fail y abrilo en Analizar replay.')}</p></div>`);
     const card = $('#playCard');
     $('.x', card).onclick = () => card.remove();
     $('.go', card).onclick = () => { card.remove(); location.hash = '#/analizar'; openReplay(bytes, r.name); };
