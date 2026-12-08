@@ -1037,6 +1037,8 @@
   const textOf = (m) => (m._txt ??= fold(`${m.artist} ${m.title} ${m.version} ${m.creator}`));
   const wordsOf = (q) => fold(q).split(/\s+/).filter(Boolean);
   const textOk = (m, words) => words.every((w) => textOf(m).includes(w));
+  // El tope de un filtro vale como "o más": 10:00 = 10 minutos o más, ★10 = 10 estrellas o más.
+  const fmtHi = (f, v) => (v >= f.max ? `${f.fmt(f.max)}+` : f.fmt(v));
   const inRange = (v, r) => !r || (v >= r[0] && v <= r[1]);
   const fget = (f, m) => (f.get ? f.get(m) : m[f.key]);
 
@@ -1096,7 +1098,7 @@
     const box = $('#kFilters');
     box.innerHTML = `<span class="muted" style="font-weight:800">${t('Más filtros:')}</span>` + SKILL_FILTERS.map((f) => {
       const v = skillFilters[f.key];
-      return `<div class="fbox"><div class="filter${v ? ' set' : ''}" data-f="${f.key}">${f.label} ${v ? `<b>${f.fmt(v[0])} – ${f.fmt(v[1])}</b><span class="x" data-clear="${f.key}">✕</span>` : '—'}</div></div>`;
+      return `<div class="fbox"><div class="filter${v ? ' set' : ''}" data-f="${f.key}">${f.label} ${v ? `<b>${f.fmt(v[0])} – ${fmtHi(f, v[1])}</b><span class="x" data-clear="${f.key}">✕</span>` : '—'}</div></div>`;
     }).join('');
     box.onclick = (e) => {
       const c = e.target.closest('[data-clear]');
@@ -1141,7 +1143,7 @@
     const box = $('#pFilters');
     box.innerHTML = FILTERS.map((f) => {
       const v = similarState.filters[f.key];
-      return `<div class="fbox"><div class="filter${v ? ' set' : ''}" data-f="${f.key}">${f.label} ${v ? `<b>${f.fmt(v[0])} – ${f.fmt(v[1])}</b><span class="x" data-clear="${f.key}">✕</span>` : '—'}</div></div>`;
+      return `<div class="fbox"><div class="filter${v ? ' set' : ''}" data-f="${f.key}">${f.label} ${v ? `<b>${f.fmt(v[0])} – ${fmtHi(f, v[1])}</b><span class="x" data-clear="${f.key}">✕</span>` : '—'}</div></div>`;
     }).join('') + `<div class="seg status" id="pStatus" title="${t('Estado del mapa en osu!')}">${STATUSES.map((s) => `<button class="btn st-${s.key}${similarState.status.has(s.key) ? ' on' : ''}" data-st="${s.key}">${s.label}</button>`).join('')}</div>
       <label class="check"><input type="checkbox" id="pOwned"${similarState.onlyOwned ? ' checked' : ''}> ${t('Solo los que tengo')}</label>
       <button class="btn" id="pReset" title="${t('Sacar todos los filtros')}">↺</button>`;
@@ -1168,7 +1170,7 @@
     const lo = f.min, hi = f.max, bins = 24, hist = new Array(bins).fill(0);
     for (const v of vals) hist[Math.max(0, Math.min(bins - 1, Math.floor(((v - lo) / (hi - lo)) * bins)))]++;
     const hmax = Math.max(...hist, 1);
-    const cur = store[f.key] ?? [lo, hi];
+    const cur = (store[f.key] ?? [lo, hi]).map((v) => Math.min(hi, Math.max(lo, v)));
     const pop = document.createElement('div');
     pop.className = 'pop';
     pop.innerHTML = `
@@ -1188,10 +1190,10 @@
       $$('.hist i', pop).forEach((el, i) => { const c = lo + ((i + 0.5) / bins) * (hi - lo); el.classList.toggle('in', c >= a && c <= b); });
       clearTimeout(timer);
       timer = setTimeout(() => {
-        if (a <= lo && b >= hi) delete store[f.key]; else store[f.key] = [a, b];
+        if (a <= lo && b >= hi) delete store[f.key]; else store[f.key] = [a, b >= hi ? Infinity : b]; // al tope = "o más" (ej. mapas de más de 10 min)
         const head = $('.filter', box);
         head.classList.toggle('set', !!store[f.key]);
-        head.innerHTML = `${f.label} ${store[f.key] ? `<b>${f.fmt(a)} – ${f.fmt(b)}</b><span class="x" data-clear="${f.key}">✕</span>` : '—'}`;
+        head.innerHTML = `${f.label} ${store[f.key] ? `<b>${f.fmt(a)} – ${fmtHi(f, b)}</b><span class="x" data-clear="${f.key}">✕</span>` : '—'}`;
         onChange();
       }, 200);
     };
