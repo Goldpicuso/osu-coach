@@ -669,7 +669,7 @@
     if (saveLevel) try { localStorage.setItem(LEVEL_KEY, JSON.stringify({ stars: level.stars, bpm: level.bpm, dt })); } catch { /* no pasa nada */ }
     const ex = new Set([...exclude, ...Object.keys(feedback)]);
     const pool = poolFor(db, dt);
-    const sections = L.recommend(pool.recDb, weak, { ...level, stars: level.stars + starNudge() }, { perFocus: 4, exclude: ex, owned: db.owned, pct: pool.pct, filter });
+    const sections = L.recommend(pool.recDb, weak, { ...level, stars: level.stars + starNudge() }, { perFocus: 4, exclude: ex, owned: db.owned, pct: pool.pct, filter, tagNames: db.tagNames });
     const block = { db, level, exclude, sections, filter, dt }, nudge = starNudge();
     for (const s of sections) { s.block = block; s.nudge = nudge; }
     return sections;
@@ -698,7 +698,7 @@
     const ex = new Set([...block.exclude, ...Object.keys(feedback), ...shown.map((m) => m.md5)]);
     const level = { ...block.level, stars: block.level.stars + starNudge() };
     const pool = poolFor(block.db, block.dt);
-    const [r] = L.recommend(pool.recDb, [s.weakness], level, { perFocus: n, maxFocus: 1, exclude: ex, excludeSets: new Set(shown.map((m) => m.setId ?? m.md5)), owned: block.db.owned, pct: pool.pct, filter: block.filter });
+    const [r] = L.recommend(pool.recDb, [s.weakness], level, { perFocus: n, maxFocus: 1, exclude: ex, excludeSets: new Set(shown.map((m) => m.setId ?? m.md5)), owned: block.db.owned, pct: pool.pct, filter: block.filter, tagNames: block.db.tagNames });
     const box = $('.maps', focusEl);
     box.insertAdjacentHTML('beforeend', r.maps.map(recCard).join(''));
     if (r.maps.length < n) { const m = $('.more', focusEl); if (m) m.innerHTML = `<span class="muted">${t('No hay más mapas que encajen.')}</span>`; }

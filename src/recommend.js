@@ -34,6 +34,47 @@ export const FOCUS = {
 };
 const SEVERITY = { alta: 3, media: 2, baja: 1, info: 1 };
 
+// Tags de osu! (votados por jugadores) que confirman que un mapa entrena cada habilidad: suman puntos.
+// Los mapas sin tags no pierden nada; solo no reciben el empujón. El peso (0-1) dice qué tanto cuenta cada tag.
+export const FOCUS_TAGS = {
+  streams: { 'skillset/streams': 1, 'streams/stamina': 0.3 },
+  stamina: { 'streams/stamina': 1, 'skillset/streams': 0.4 },
+  'stream-speed': { 'streams/speed': 1, 'skillset/streams': 0.4 },
+  bursts: { 'streams/bursts': 1 },
+  jumps: { 'skillset/jumps': 1 },
+  'big-jumps': { 'jumps/cross-screen': 1, 'jumps/wide': 0.7, 'skillset/jumps': 0.3 },
+  'sharp-angles': { 'jumps/sharp': 1, 'jumps/back and forth': 1 },
+  'wide-angles': { 'jumps/linear': 1, 'jumps/wide': 0.4 },
+  'mid-angles': { 'jumps/triangles': 0.7, 'jumps/squares': 0.7, 'jumps/freeform': 0.7, 'tech/aim control': 0.5 },
+  overaim: { 'tech/aim control': 1 },
+  sliders: { 'tech/slider tech': 1, 'sliders/complex slidershapes': 0.6, 'sliders/complex sv': 0.6 },
+  'rhythm-misses': { 'tech/finger control': 0.6, 'meta/variable timing': 0.5 },
+  reading: { 'skillset/reading': 1, 'reading/visually dense': 0.8, 'reading/overlaps': 0.6 },
+  'low-ar': { 'skillset/reading': 0.5 },
+  tech: { 'skillset/tech': 1, 'tech/slider tech': 0.8, 'tech/finger control': 0.6, 'tech/aim control': 0.5, 'sliders/complex sv': 0.4 },
+  precision: { 'skillset/precision': 1 },
+  'finger-control': { 'tech/finger control': 1, 'streams/bursts': 0.3 },
+  alt: { 'skillset/alt': 1, 'streams/speed': 0.4, 'skillset/streams': 0.3 },
+  consistency: { 'expression/simple': 0.6, 'style/clean': 0.4 },
+  endurance: { 'streams/stamina': 0.5, 'jumps/stamina': 0.5 },
+};
+// Tags que restan: los gimmicks (2B, aspire, etc.) no sirven para entrenar lo de siempre; para sacar FC,
+// tampoco los picos de dificultad.
+const AVOID_TAGS = { _: ['gimmick/'], consistency: ['gimmick/', 'expression/difficulty spike'] };
+
+// { nombre del tag: qué tan votado está en ese mapa (0-1, respecto del tag más votado) }. Necesita 2 votos o más.
+const tagCache = new WeakMap();
+function mapTags(m, names) {
+  if (!m.tags?.length || !names) return null;
+  let t = tagCache.get(m);
+  if (!t) {
+    const top = Math.max(...m.tags.map((x) => x.votes));
+    t = Object.fromEntries(m.tags.filter((x) => x.votes >= 2 && names[x.id]).map((x) => [names[x.id][0], x.votes / top]));
+    tagCache.set(m, t);
+  }
+  return t;
+}
+
 const TRAITS = ['streams', 'maxStream', 'avgStream', 'bursts', 'jumps', 'bigJumps', 'jumpSpacing', 'sharpAngles', 'wideAngles', 'sliders', 'svVariety', 'rhythm', 'density', 'ar', 'speedShare', 'hardSliders', 'steadyRhythm', 'steadySv', 'length', 'cs', 'lowAr', 'fewStreams'];
 const trait = (m, t) => (t === 'speedShare' ? 1 - (m.style.aimShare ?? 0.5) // más alto = la dificultad viene de la velocidad
   : t === 'hardSliders' ? 1 - (m.style.sliderFactor ?? 1)                  // más alto = sliders que cuesta seguir
@@ -87,7 +128,7 @@ const gauss = (x, s) => Math.exp(-(x * x) / (2 * s * s));
 
 // level: { stars, bpm }. Devuelve secciones [{ id, label, weakness, target, maps: [{ map, score }] }]
 // excludeSets: sets que no hay que repetir (p. ej. los que ya están en pantalla, para "Mostrar más").
-export function recommend(db, weaknesses, level, { perFocus = 4, maxFocus = 4, exclude = new Set(), excludeSets = new Set(), owned = new Set(), onlyOwned = false, filter = null, pct = buildPercentiles(db) } = {}) {
+export function recommend(db, weaknesses, level, { perFocus = 4, maxFocus = 4, exclude = new Set(), excludeSets = new Set(), owned = new Set(), onlyOwned = false, filter = null, tagNames = null, pct = buildPercentiles(db) } = {}) {
   const used = new Set(excludeSets);
   const sections = [];
   for (const w of weaknesses.slice(0, maxFocus)) {
@@ -99,15 +140,23 @@ export function recommend(db, weaknesses, level, { perFocus = 4, maxFocus = 4, e
     for (const m of db) {
       if (exclude.has(m.md5) || used.has(m.setId ?? m.md5)) continue;
       if (onlyOwned && !owned.has(m.md5)) continue;
-      if (filter && !filter(m)) continue;
-      if (f.when && !f.when(m)) continue; // filtros que elegiste (AR, OD, CS, duración)
+      if (filter && !filter(m)) continue; // filtros que elegiste (AR, OD, CS, duración, año)
+      if (f.when && !f.when(m)) continue;
       if (m.stars < target.stars - 0.8 || m.stars > target.stars + 0.6) continue;
       if (m.length < (f.minLength ?? 45)) continue; // mapas de pocos segundos no sirven para practicar
       const p = pct.get(m);
       const fit = tw.reduce((s, [t, v]) => s + v * p[t], 0) / wsum;          // qué tanto entrena la debilidad
       const diff = gauss(m.stars - target.stars, 0.35) * gauss(m.bpm / target.bpm - 1, 0.1); // qué tan cerca de tu nivel
       const pop = 0.9 + 0.1 * Math.min(1, Math.log10(1 + (m.playcount ?? 0)) / 6);            // un poco de preferencia por mapas jugados
-      scored.push({ map: m, score: fit ** 2 * diff * pop, fit, owned: owned.has(m.md5) });
+      // Tags de osu!: hasta +60% si los jugadores votaron lo que se quiere entrenar; ×0.35 si es un gimmick.
+      const mt = mapTags(m, tagNames);
+      let tagMul = 1;
+      if (mt) {
+        const want = FOCUS_TAGS[w.id];
+        if (want) tagMul += 0.6 * Math.min(1, Object.entries(want).reduce((s, [n, v]) => s + v * (mt[n] ?? 0), 0));
+        if ((AVOID_TAGS[w.id] ?? AVOID_TAGS._).some((pre) => Object.entries(mt).some(([n, v]) => n.startsWith(pre) && v >= 0.3))) tagMul *= 0.35;
+      }
+      scored.push({ map: m, score: fit ** 2 * diff * pop * tagMul, fit, owned: owned.has(m.md5) });
     }
     scored.sort((a, b) => b.score - a.score);
     const picks = [];
