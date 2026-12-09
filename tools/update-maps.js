@@ -6,7 +6,10 @@
 //      Saca los qualified/pending que se fueron a graveyard y actualiza el estado de los que cambiaron.
 //   4) Deja todo en dist/ listo para `npx wrangler deploy`. Si no cambió nada, avisa (changed=false).
 //
-// Uso: node tools/update-maps.js <url de la página> [--max-new 2500] [--min 4.5] [--max 8] [--out dist]
+//   3b) Pide los tags de osu! (votados por jugadores) de a poco: primero los sets que nunca se pidieron,
+//      después los que hace más de 30 días que no se actualizan (--max-tags pedidos por corrida).
+//
+// Uso: node tools/update-maps.js <url de la página> [--max-new 2500] [--max-tags 1500] [--min 4.5] [--max 8] [--out dist]
 // Necesita OSU_CLIENT_ID y OSU_CLIENT_SECRET (variables de entorno o .env).
 import { writeFile, mkdir, rm, appendFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -21,7 +24,7 @@ import { toRow, makeData, FIELDS, SITE_FILES, HEADERS } from './map-rows.js';
 const argv = process.argv.slice(2);
 const site = (argv.find((a) => /^https?:/.test(a)) || 'https://osu-coach.osucoach.workers.dev').replace(/\/$/, '');
 const opt = (k, d) => { const i = argv.indexOf(`--${k}`); return i >= 0 ? argv[i + 1] : d; };
-const MIN = Number(opt('min', 4.5)), MAX = Number(opt('max', 8)), MAX_NEW = Number(opt('max-new', 2500));
+const MIN = Number(opt('min', 4.5)), MAX = Number(opt('max', 8)), MAX_NEW = Number(opt('max-new', 2500)), MAX_TAGS = Number(opt('max-tags', 1500));
 const dist = pathToFileURL(resolve(opt('out', 'dist')) + '/');
 const VOLATILE = new Set(['qualified', 'pending', 'wip']);
 const t0 = Date.now();
@@ -105,7 +108,44 @@ for (const meta of batch) {
   if ((added + fails) % 200 === 0) console.log(`  ${added + fails}/${batch.length} · ${Math.round((Date.now() - t0) / 60000)} min`);
 }
 
-const changed = removed + updated + added > 0;
+// ---------- 3b) tags de osu! (votados por jugadores) ----------
+const today = Math.floor(Date.now() / 864e5), TAG_DAYS = 30;
+let tagNames = pub.tagNames ?? null, tagged = 0, tagFails = 0;
+try {
+  const r = await api('tags');
+  tagNames = Object.fromEntries(r.tags.filter((tg) => tg.ruleset_id == null || tg.ruleset_id === 0).map((tg) => [tg.id, [tg.name, tg.description ?? '']]));
+} catch (e) { console.log(`  no pude bajar la lista de tags: ${e.message}`); }
+const sets = new Map(); // setId → { rows, día del último pedido (o -1), playcount }
+for (const row of rows.values()) {
+  const id = row[col.setId]; if (!id) continue;
+  const s = sets.get(id) ?? { rows: [], day: Infinity, plays: 0 };
+  s.rows.push(row);
+  s.day = Math.min(s.day, row[col.tags]?.[0] ?? -1);
+  s.plays += row[col.playcount] ?? 0;
+  sets.set(id, s);
+}
+const tagTodo = [...sets].filter(([, s]) => s.day < today - TAG_DAYS)
+  .sort(([, a], [, b]) => a.day - b.day || b.plays - a.plays) // nunca pedidos (-1) primero, después los más viejos; entre iguales, los más jugados
+  .slice(0, MAX_TAGS);
+for (const [setId, s] of tagTodo) {
+  try {
+    const set = await api(`beatmapsets/${setId}`);
+    const byId = new Map((set.beatmaps ?? []).map((b) => [b.id, b.top_tag_ids ?? []]));
+    for (const row of s.rows) {
+      const top = (byId.get(row[col.beatmapId]) ?? []).filter((x) => !tagNames || tagNames[x.tag_id]).slice(0, 8);
+      row[col.tags] = [today, ...top.flatMap((x) => [x.tag_id, x.count])];
+    }
+    tagged++;
+  } catch (e) {
+    if (/ 404 /.test(e.message)) { for (const row of s.rows) row[col.tags] = [today]; tagged++; } // set borrado: no preguntar de nuevo por un tiempo
+    else { tagFails++; console.log(`  tags: error en el set ${setId}: ${e.message}`); }
+  }
+  if ((tagged + tagFails) % 250 === 0) console.log(`  tags: ${tagged + tagFails}/${tagTodo.length} · ${Math.round((Date.now() - t0) / 60000)} min`);
+}
+const neverAsked = [...sets.values()].filter((s) => s.day === -1).length;
+console.log(`Tags: ${tagged} sets actualizados, ${tagFails} errores · quedan ${Math.max(0, neverAsked - tagged)} sets sin pedir nunca.`);
+
+const changed = removed + updated + added + tagged > 0;
 console.log(`Listo: +${added} nuevos, ${fails} errores, ${removed} sacados, ${updated} actualizados · ${rows.size} en la base · faltan ${todo.length - batch.length} para la próxima.`);
 
 // ---------- 4) dist/ ----------
@@ -117,7 +157,7 @@ if (changed) {
   for (const f of files) await writeFile(new URL(f, dist), await get(f));
   await writeFile(new URL('files.json', dist), JSON.stringify(files));
   await writeFile(new URL('_headers', dist), HEADERS);
-  const text = JSON.stringify(makeData([...rows.values()]));
+  const text = JSON.stringify(makeData([...rows.values()], tagNames));
   await writeFile(new URL('data/maps.json', dist), text);
   console.log(`dist/ listo · maps.json ${(text.length / 1e6).toFixed(1)} MB`);
 }

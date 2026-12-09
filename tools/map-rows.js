@@ -2,7 +2,9 @@
 // Lo usan tools/export-site.js (desde cache/) y tools/update-maps.js (la actualización automática).
 // La página lo lee con decodeMaps (web/src/lib.js), por nombre de columna.
 export const STYLE = ['jumps', 'bigJumps', 'bursts', 'streams', 'sliders', 'jumpSpacing', 'sharpAngles', 'wideAngles', 'maxStream', 'avgStream', 'density', 'rhythm', 'svVariety', 'aimShare', 'sliderFactor'];
-export const FIELDS = ['md5', 'beatmapId', 'setId', 'artist', 'title', 'version', 'creator', 'stars', 'bpm', 'length', 'ar', 'cs', 'od', 'hp', 'rankedDate', 'playcount', 'style', 'pp', 'status'];
+export const FIELDS = ['md5', 'beatmapId', 'setId', 'artist', 'title', 'version', 'creator', 'stars', 'bpm', 'length', 'ar', 'cs', 'od', 'hp', 'rankedDate', 'playcount', 'style', 'pp', 'status', 'tags'];
+// tags: tags de osu! votados por jugadores, como [día en que se pidieron, idTag, votos, idTag, votos, …]
+// (día = días desde 1970; [día] solo = se pidieron y no tiene). null = todavía no se pidieron.
 
 const r2 = (n) => Math.round(n * 100) / 100, r3 = (n) => Math.round(n * 1000) / 1000;
 
@@ -15,10 +17,12 @@ export function toRow(m, p, stars) {
     STYLE.map((k) => r3(m.style[k] ?? 0)),
     p ? [p.nm?.ss, p.nm?.[98], p.nm?.[95], p.dt?.ss, p.dt?.[98], p.nm?.stars, p.dt?.stars] : null,
     m.status ?? 'ranked',
+    m.tags ?? null,
   ];
 }
 
-export const makeData = (rows) => ({ version: 1, generated: new Date().toISOString(), fields: FIELDS, style: STYLE, maps: rows });
+// tagNames: { id: [nombre, descripción] } de los tags de osu! (solo los de osu!standard o de todos los modos).
+export const makeData = (rows, tagNames = null) => ({ version: 1, generated: new Date().toISOString(), fields: FIELDS, style: STYLE, ...(tagNames && { tagNames }), maps: rows });
 
 // Archivos de la página (además de config.js, _headers y data/). La actualización automática los
 // vuelve a bajar de la página publicada para no pisar el código con una versión vieja.

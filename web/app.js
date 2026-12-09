@@ -79,7 +79,7 @@
 
   async function loadDb() {
     if (state.db) return state.db;
-    let ranked, localOnly = [];
+    let ranked, localOnly = [], tagNames = {};
     if (state.local && !state.desktop) {
       const j = await (await fetch(apiUrl('maps'))).json();
       ranked = j.maps; localOnly = j.localOnly;
@@ -87,6 +87,7 @@
       // Si la caché del navegador falla (pasa con archivos grandes), se pide de nuevo sin caché.
       const maps = await fetch('data/maps.json').then((r) => r.json()).catch(() => fetch('data/maps.json', { cache: 'no-store' }).then((r) => r.json()));
       ranked = L.decodeMaps(maps);
+      tagNames = L.tagNames(maps); // tags de osu! votados por jugadores (si la base ya los tiene)
       if (state.desktop) { // marca los mapas que ya tenés en tu carpeta Songs
         const have = new Set((await (await fetch(apiUrl('owned'))).json()).md5s);
         for (const m of ranked) m.owned = have.has(m.md5);
@@ -100,7 +101,7 @@
     const owned = new Set(all.filter((m) => m.owned).map((m) => m.md5));
     const byMd5 = new Map(all.map((m) => [m.md5, m]));
     const byId = new Map(all.filter((m) => m.beatmapId).map((m) => [m.beatmapId, m]));
-    state.db = { ranked, all, recDb, owned, byMd5, byId, pct: L.buildPercentiles(recDb) };
+    state.db = { ranked, all, recDb, owned, byMd5, byId, tagNames, pct: L.buildPercentiles(recDb) };
     return state.db;
   }
 

@@ -22,6 +22,15 @@ en vez del paso 3: deja la base que ya está publicada tal cual.
 Ojo: `export-site.js` (sin `--solo-pagina`) arma la base desde `cache/`. Si tu `cache/` está atrasada respecto de lo que ya sumó
 la actualización automática, esos mapas desaparecen hasta la próxima corrida automática (que los vuelve a sumar).
 Para no perder nada, antes corré `node tools/fetch-ranked.js` (baja solo lo que falta).
+Además, la base armada desde `cache/` sale **sin los tags de osu!** (votados por jugadores): la actualización automática
+los vuelve a pedir de a poco (unos días). Por eso, para cambios de la página usá siempre `--solo-pagina`.
+
+## Tags de osu! (votados por jugadores)
+
+La actualización automática también pide los tags de cada set (`/api/v2/beatmapsets/{id}`, campo `top_tag_ids` de cada
+dificultad) y la lista de nombres (`/api/v2/tags`). Hasta 2500 sets por corrida (`--max-tags`): primero los que nunca se
+pidieron, después los que hace más de 30 días que no se actualizan. En `data/maps.json` van en la columna `tags`
+(`[día, idTag, votos, …]`) y los nombres en `tagNames`.
 
 ## La base de mapas
 

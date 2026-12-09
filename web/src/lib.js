@@ -27,9 +27,14 @@ export function decodeMaps(data) {
     m.pp = p ? { nm: { ss: p[0], 98: p[1], 95: p[2], stars: p[5] }, dt: { ss: p[3], 98: p[4], stars: p[6] } } : null;
     m.rankedDate = m.rankedDate ? `${m.rankedDate}T00:00:00Z` : null;
     m.status = m.status ?? 'ranked'; // bases viejas: no tenían la columna (eran todas ranked)
+    // tags de osu! votados por jugadores: [día, id, votos, id, votos…] → [{ id, votes }] (los más votados primero)
+    const tg = m.tags;
+    m.tags = Array.isArray(tg) ? Array.from({ length: (tg.length - 1) / 2 }, (_, i) => ({ id: tg[1 + 2 * i], votes: tg[2 + 2 * i] })) : null;
     return m;
   });
 }
+// Nombres y descripciones de los tags de osu! ({ id: [nombre, descripción] }), si la base los trae.
+export const tagNames = (data) => data.tagNames ?? {};
 
 // Lee un .osr: devuelve lo necesario para pedir el mapa y analizar.
 export async function readReplay(bytes) {
