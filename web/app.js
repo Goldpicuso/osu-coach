@@ -1129,7 +1129,20 @@
   }
 
   // ---------- buscar por habilidad ("Quiero practicar:") ----------
-  const SKILLS = ['streams', 'stamina', 'stream-speed', 'bursts', 'jumps', 'big-jumps', 'sharp-angles', 'wide-angles', 'mid-angles', 'sliders', 'rhythm-misses', 'reading', 'tech', 'alt', 'consistency', 'endurance'];
+  // Habilidades en botones, por grupo. El nombre corto va en el botón; el largo (L.FOCUS) en el título y en los resultados.
+  const SKILL_GROUPS = [
+    ['Aim', ['jumps', 'big-jumps', 'sharp-angles', 'wide-angles', 'mid-angles', 'precision']],
+    ['Dedos y streams', ['streams', 'stamina', 'stream-speed', 'bursts', 'alt', 'finger-control']],
+    ['Tech y lectura', ['tech', 'sliders', 'rhythm-misses', 'reading', 'low-ar']],
+    ['Resistencia y mental', ['consistency', 'endurance']],
+  ];
+  const SKILL_SHORT = {
+    jumps: 'Saltos', 'big-jumps': 'Saltos grandes', 'sharp-angles': 'Ida y vuelta', 'wide-angles': 'En línea', 'mid-angles': 'Cambios de dirección', precision: 'CS alto',
+    streams: 'Streams largos', stamina: 'Resistencia', 'stream-speed': 'Velocidad', bursts: 'Bursts', alt: 'Alt', 'finger-control': 'Finger control',
+    tech: 'Tech', sliders: 'Sliders', 'rhythm-misses': 'Lectura de ritmo', reading: 'AR alto', 'low-ar': 'AR bajo',
+    consistency: 'Consistencia', endurance: 'Mapas largos',
+  };
+  const SKILLS = SKILL_GROUPS.flatMap(([, ids]) => ids);
   // Hasta que carga la base de mapas, el botón no recarga la página: avisa que espere.
   let skillPending = false;
   $('#kForm').onsubmit = (e) => { e.preventDefault(); skillPending = true; $('#k-result').innerHTML = `<div class="muted" style="font-weight:700;margin:12px 0">${t('Cargando la base de mapas…')}</div>`; };
@@ -1177,6 +1190,18 @@
     const sel = $('#kFocus'), stars = $('#kStars'), bpm = $('#kBpm');
     renderSkillFilters();
     sel.innerHTML = SKILLS.filter((id) => L.FOCUS[id]).map((id) => `<option value="${id}">${esc(t(L.FOCUS[id].label))}</option>`).join('');
+    // Botones: elegir uno busca al toque.
+    const chips = $('#kSkills');
+    chips.innerHTML = `<div class="g" style="grid-column:1/-1;font-size:14px;text-transform:none;letter-spacing:0">${t('Quiero practicar:')}</div>` + SKILL_GROUPS.map(([g, ids]) => {
+      const ok = ids.filter((id) => L.FOCUS[id]);
+      return ok.length ? `<div class="g">${t(g)}</div><div class="seg">${ok.map((id) => `<button type="button" class="btn${id === sel.value ? ' on' : ''}" data-skill="${id}" title="${esc(t(L.FOCUS[id].label))}">${esc(t(SKILL_SHORT[id] ?? L.FOCUS[id].label))}</button>`).join('')}</div>` : '';
+    }).join('');
+    chips.onclick = (e) => {
+      const b = e.target.closest('[data-skill]'); if (!b) return;
+      sel.value = b.dataset.skill;
+      $$('[data-skill]', chips).forEach((x) => x.classList.toggle('on', x === b));
+      $('#kForm').requestSubmit();
+    };
     stars.oninput = bpm.oninput = () => { skillTyped = true; };
     $('#kForm').onsubmit = (e) => {
       e.preventDefault();

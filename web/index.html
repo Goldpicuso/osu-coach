@@ -148,9 +148,10 @@
     </div>
     <section id="sub-habilidad" hidden>
       <h2 data-t>Buscar por habilidad <small>mapas para entrenar algo puntual, a tu nivel</small></h2>
+      <div class="skillgroups" id="kSkills" role="group" aria-label="Quiero practicar"></div>
       <form class="searchbar skillbar" id="kForm">
-        <label for="kFocus" data-t>Quiero practicar:</label>
-        <select id="kFocus"></select>
+        <select id="kFocus" hidden></select>
+        <span class="lbl" data-t>Tu nivel:</span>
         <label for="kStars">★</label><input id="kStars" type="number" step="any" min="0" max="12" value="4.5">
         <label for="kBpm">BPM</label><input id="kBpm" type="number" step="1" min="60" max="400" value="180">
         <div class="seg" id="kMods" role="group" aria-label="Mods"><button type="button" class="btn on" data-mod="nm" data-t>Sin mods</button><button type="button" class="btn" data-mod="dt">DT</button></div>

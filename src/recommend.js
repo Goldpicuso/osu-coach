@@ -25,13 +25,20 @@ export const FOCUS = {
   tech:           { label: 'Tech (sliders y ritmos difíciles)', traits: { svVariety: 1, hardSliders: 0.8, rhythm: 0.6, sliders: 0.4 }, bpm: 1, stars: -0.3 },
   // Consistencia: para practicar sacar FC. Mapas algo largos, ritmo y sliders parejos, un poco más fáciles que tu nivel.
   consistency:    { label: 'Consistencia (sacar FC)', traits: { steadyRhythm: 1, steadySv: 0.6, length: 0.6, density: 0.3 }, bpm: 0.95, stars: -0.6, minLength: 90 },
+  // Low AR: leer notas que aparecen tarde. Precisión: círculos chicos. Finger control: bursts cortos y ritmo que cambia.
+  // when: condición que tiene que cumplir el mapa (con DT se mira el AR con DT).
+  'low-ar':         { label: 'Lectura con AR bajo', traits: { lowAr: 1, density: 0.6, jumps: 0.3 }, bpm: 1, stars: -0.4, when: (m) => m.ar <= 8.5 },
+  precision:        { label: 'Precisión (círculos chicos)', traits: { cs: 1, jumps: 0.6, jumpSpacing: 0.3 }, bpm: 0.95, stars: -0.4, when: (m) => m.cs >= 5 },
+  'finger-control': { label: 'Finger control (bursts y ritmo cambiante)', traits: { bursts: 1, rhythm: 0.8, fewStreams: 0.4 }, bpm: 1, stars: -0.3 },
   alt:            { label: 'Alt (alternar en streams y bursts)', traits: { bursts: 1, streams: 0.8, speedShare: 0.6, density: 0.4 }, bpm: 0.95, stars: -0.4 },
 };
 const SEVERITY = { alta: 3, media: 2, baja: 1, info: 1 };
 
-const TRAITS = ['streams', 'maxStream', 'avgStream', 'bursts', 'jumps', 'bigJumps', 'jumpSpacing', 'sharpAngles', 'wideAngles', 'sliders', 'svVariety', 'rhythm', 'density', 'ar', 'speedShare', 'hardSliders', 'steadyRhythm', 'steadySv', 'length'];
+const TRAITS = ['streams', 'maxStream', 'avgStream', 'bursts', 'jumps', 'bigJumps', 'jumpSpacing', 'sharpAngles', 'wideAngles', 'sliders', 'svVariety', 'rhythm', 'density', 'ar', 'speedShare', 'hardSliders', 'steadyRhythm', 'steadySv', 'length', 'cs', 'lowAr', 'fewStreams'];
 const trait = (m, t) => (t === 'speedShare' ? 1 - (m.style.aimShare ?? 0.5) // más alto = la dificultad viene de la velocidad
   : t === 'hardSliders' ? 1 - (m.style.sliderFactor ?? 1)                  // más alto = sliders que cuesta seguir
+  : t === 'fewStreams' ? -(m.style.streams ?? 0)                            // más alto = menos streams largos
+  : t === 'lowAr' ? -(m.ar ?? 9)                                            // más alto = AR más bajo
   : t === 'steadyRhythm' ? -(m.style.rhythm ?? 0)                           // más alto = ritmo más parejo
   : t === 'steadySv' ? -(m.style.svVariety ?? 0)                            // más alto = sliders de velocidad pareja
   : m.style[t] ?? m[t] ?? 0); // casi todo está en style; AR está en el mapa
@@ -92,7 +99,8 @@ export function recommend(db, weaknesses, level, { perFocus = 4, maxFocus = 4, e
     for (const m of db) {
       if (exclude.has(m.md5) || used.has(m.setId ?? m.md5)) continue;
       if (onlyOwned && !owned.has(m.md5)) continue;
-      if (filter && !filter(m)) continue; // filtros que elegiste (AR, OD, CS, duración)
+      if (filter && !filter(m)) continue;
+      if (f.when && !f.when(m)) continue; // filtros que elegiste (AR, OD, CS, duración)
       if (m.stars < target.stars - 0.8 || m.stars > target.stars + 0.6) continue;
       if (m.length < (f.minLength ?? 45)) continue; // mapas de pocos segundos no sirven para practicar
       const p = pct.get(m);

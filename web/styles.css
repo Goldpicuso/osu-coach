@@ -282,7 +282,13 @@ table.rtab { width: 100%; border-collapse: collapse; font-size: 14px; }
 /* parecidos */
 .searchbar { display: flex; gap: 10px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; position: relative; flex-wrap: wrap; }
 .searchbar input { flex: 1; min-width: 220px; background: none; border: 0; color: var(--text); font: 700 15px Nunito, sans-serif; padding: 8px; outline: none; }
-.skillbar label { color: var(--muted); font-weight: 800; }
+.skillbar label, .skillbar .lbl { color: var(--muted); font-weight: 800; }
+/* "Quiero practicar:" en botones agrupados */
+.skillgroups { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; align-items: center; margin: 4px 0 16px; }
+.skillgroups .g { color: var(--muted); font-weight: 900; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+.skillgroups .seg { gap: 6px; }
+.skillgroups .seg .btn { padding: 6px 12px; font-size: 13px; }
+@media (max-width: 700px) { .skillgroups { grid-template-columns: 1fr; gap: 4px; } .skillgroups .g { margin-top: 8px; } }
 .skillbar select, .skillbar input[type=number] { background: var(--card); border: 1px solid var(--line); border-radius: 8px; color: var(--text); font: 700 14px Nunito, sans-serif; padding: 6px 8px; flex: none; min-width: 0; }
 .skillbar input[type=number] { width: 76px; }
 .skillbar > .btn { margin-left: auto; }
