@@ -744,8 +744,8 @@
     if (fm) {
       openMapPop(fm, `<div class="mpop-h">${t('¿Qué te pareció?')}</div><div class="mpop-btns">
         <button data-fb="played" title="${t('No me lo recomiendes más')}">✓ ${t('ya lo jugué')}</button>
-        <button data-fb="hard" title="${t('Recomendame mapas un poco más fáciles')}">😵 ${t('muy difícil')}</button>
-        <button data-fb="easy" title="${t('Recomendame mapas un poco más difíciles')}">😴 ${t('muy fácil')}</button></div>`);
+        <button data-fb="hard" title="${t('Recomendame mapas un poco más fáciles')}">${t('muy difícil')}</button>
+        <button data-fb="easy" title="${t('Recomendame mapas un poco más difíciles')}">${t('muy fácil')}</button></div>`);
       return;
     }
     if (!e.target.closest('#mpop')) closeMapPop();
