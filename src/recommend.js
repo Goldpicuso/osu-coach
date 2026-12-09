@@ -23,13 +23,17 @@ export const FOCUS = {
   reading:        { label: 'Lectura (mapas cargados, AR alto)', traits: { density: 1, rhythm: 0.8, ar: 0.5, svVariety: 0.3 }, bpm: 1, stars: -0.3 },
   // Tech: sliders con cambios de velocidad y difíciles de seguir, ritmos raros. Alt: streams y bursts donde manda la velocidad.
   tech:           { label: 'Tech (sliders y ritmos difíciles)', traits: { svVariety: 1, hardSliders: 0.8, rhythm: 0.6, sliders: 0.4 }, bpm: 1, stars: -0.3 },
+  // Consistencia: para practicar sacar FC. Mapas algo largos, ritmo y sliders parejos, un poco más fáciles que tu nivel.
+  consistency:    { label: 'Consistencia (sacar FC)', traits: { steadyRhythm: 1, steadySv: 0.6, length: 0.6, density: 0.3 }, bpm: 0.95, stars: -0.6, minLength: 90 },
   alt:            { label: 'Alt (alternar en streams y bursts)', traits: { bursts: 1, streams: 0.8, speedShare: 0.6, density: 0.4 }, bpm: 0.95, stars: -0.4 },
 };
 const SEVERITY = { alta: 3, media: 2, baja: 1, info: 1 };
 
-const TRAITS = ['streams', 'maxStream', 'avgStream', 'bursts', 'jumps', 'bigJumps', 'jumpSpacing', 'sharpAngles', 'wideAngles', 'sliders', 'svVariety', 'rhythm', 'density', 'ar', 'speedShare', 'hardSliders'];
+const TRAITS = ['streams', 'maxStream', 'avgStream', 'bursts', 'jumps', 'bigJumps', 'jumpSpacing', 'sharpAngles', 'wideAngles', 'sliders', 'svVariety', 'rhythm', 'density', 'ar', 'speedShare', 'hardSliders', 'steadyRhythm', 'steadySv', 'length'];
 const trait = (m, t) => (t === 'speedShare' ? 1 - (m.style.aimShare ?? 0.5) // más alto = la dificultad viene de la velocidad
   : t === 'hardSliders' ? 1 - (m.style.sliderFactor ?? 1)                  // más alto = sliders que cuesta seguir
+  : t === 'steadyRhythm' ? -(m.style.rhythm ?? 0)                           // más alto = ritmo más parejo
+  : t === 'steadySv' ? -(m.style.svVariety ?? 0)                            // más alto = sliders de velocidad pareja
   : m.style[t] ?? m[t] ?? 0); // casi todo está en style; AR está en el mapa
 
 // Percentil (0-1) de cada rasgo de cada mapa dentro de la base: "este mapa tiene más streams que el 90% de los mapas".

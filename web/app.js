@@ -250,7 +250,8 @@
       viewer.audio = bm.audio ? (bm.audio.startsWith('/') ? API + bm.audio : bm.audio) : null;
       if (!analysis.map.setId && bm.setId) analysis.map.setId = bm.setId;
       const db = await loadDb();
-      const sections = recs(db, L.collectWeaknesses([analysis]), L.playerLevel(analysis), [analysis.md5]);
+      // Jugado con DT: el nivel ya sale con DT (estrellas y BPM con el mod), así que se recomiendan mapas para jugar con DT.
+      const sections = recs(db, L.collectWeaknesses([analysis]), L.playerLevel(analysis), [analysis.md5], true, null, analysis.map.rate > 1);
       renderAnalysis({ analysis, viewer, sections });
     } catch (e) {
       out.innerHTML = `<div class="error">${t('No pude analizar este replay: {x}', { x: esc(e.message) })}</div><p style="text-align:center"><button class="btn" id="aBack">${t('← Abrir otro')}</button></p>`;
@@ -271,7 +272,8 @@
     if (!$('#view-descargas').hidden) renderPack();
   }
   function addToPack(maps) {
-    for (const m of maps) {
+    for (const x of maps) {
+      const m = x?.nm ?? x; // las tarjetas con DT guardan el mapa original en .nm
       if (!m?.setId || packHas(m)) continue;
       pack.push({ setId: m.setId, beatmapId: m.beatmapId, artist: m.artist, title: m.title, version: m.version, stars: m.stars, md5: m.md5 });
     }
@@ -452,7 +454,7 @@
         <div class="t">${esc(m.title)}</div>
         <div class="a">${esc(m.artist)}</div>
         <div class="v">[${esc(m.version)}]</div>
-        <div class="badges">${starBadge(m.stars)}${statusTag(m)}${m.owned ? `<span class="tag owned">${t('✓ LO TENÉS')}</span>` : ''}</div>
+        <div class="badges">${m.dt ? `<span class="tag mods" title="${t('Estrellas, BPM, duración, AR y OD con DT')}">DT</span>` : ''}${starBadge(m.stars)}${statusTag(m)}${m.owned ? `<span class="tag owned">${t('✓ LO TENÉS')}</span>` : ''}</div>
       </div>
       <div class="mid">
         ${score != null ? `<div class="fit">${Math.round(score)}% ${label}</div>` : ''}
@@ -641,17 +643,37 @@
   }
   const recBlocks = []; // cada lista de recomendaciones en pantalla: { db, level, exclude, sections }
   // Igual que L.recommend, pero sacando los mapas que ya marcaste y con las estrellas corridas por tu feedback.
+  // ---------- mapas con DT ----------
+  // La base trae las estrellas y el pp de cada mapa con DT. Lo demás se calcula: BPM ×1.5, duración ÷1.5,
+  // AR y OD más altos (las ventanas de tiempo duran 1.5 veces menos) y notas por segundo ×1.5.
+  const arMs = (ar) => (ar <= 5 ? 1800 - 120 * ar : 1200 - 150 * (ar - 5));
+  const msAr = (ms) => (ms > 1200 ? (1800 - ms) / 120 : 5 + (1200 - ms) / 150);
+  const r2 = (v) => Math.round(v * 100) / 100;
+  const dtMap = (m) => ({
+    ...m, nm: m, dt: true, stars: m.pp.dt.stars, bpm: m.bpm * 1.5, length: m.length / 1.5,
+    ar: r2(msAr(arMs(m.ar) / 1.5)), od: r2((80 - (80 - 6 * m.od) / 1.5) / 6),
+    style: { ...m.style, density: m.style.density * 1.5 },
+  });
+  // Base de mapas "con DT" (se arma una sola vez, la primera vez que hace falta).
+  function poolFor(db, dt) {
+    if (!dt) return { recDb: db.recDb, pct: db.pct };
+    if (!db.dt) { const recDb = db.recDb.filter((m) => m.pp?.dt?.stars).map(dtMap); db.dt = { recDb, pct: L.buildPercentiles(recDb) }; }
+    return db.dt;
+  }
+
   // saveLevel: recordar este nivel para prellenar "Quiero practicar:" (no cuando lo escribiste ahí mismo).
-  function recs(db, weak, level, exclude, saveLevel = true, filter = null) {
-    if (saveLevel) try { localStorage.setItem(LEVEL_KEY, JSON.stringify({ stars: level.stars, bpm: level.bpm })); } catch { /* no pasa nada */ }
+  // dt: recomendar mapas para jugar con DT (level tiene que ser tu nivel con DT: estrellas y BPM con DT).
+  function recs(db, weak, level, exclude, saveLevel = true, filter = null, dt = false) {
+    if (saveLevel) try { localStorage.setItem(LEVEL_KEY, JSON.stringify({ stars: level.stars, bpm: level.bpm, dt })); } catch { /* no pasa nada */ }
     const ex = new Set([...exclude, ...Object.keys(feedback)]);
-    const sections = L.recommend(db.recDb, weak, { ...level, stars: level.stars + starNudge() }, { perFocus: 4, exclude: ex, owned: db.owned, pct: db.pct, filter });
-    const block = { db, level, exclude, sections, filter }, nudge = starNudge();
+    const pool = poolFor(db, dt);
+    const sections = L.recommend(pool.recDb, weak, { ...level, stars: level.stars + starNudge() }, { perFocus: 4, exclude: ex, owned: db.owned, pct: pool.pct, filter });
+    const block = { db, level, exclude, sections, filter, dt }, nudge = starNudge();
     for (const s of sections) { s.block = block; s.nudge = nudge; }
     return sections;
   }
-  const targetText = (s) => t('apuntá a ★{s} · ~{b} BPM', { s: f1(s.target.stars), b: Math.round(s.target.bpm) }) + (s.weakness.count > 1 ? t(' · te pasó en {n} replays', { n: s.weakness.count }) : '');
-  const recCard = (x) => mapCard({ ...x.map, owned: x.owned }, { score: x.fit * 100, fb: true });
+  const targetText = (s) => t('apuntá a ★{s} · ~{b} BPM', { s: f1(s.target.stars), b: Math.round(s.target.bpm) }) + (s.block?.dt ? t(' · con DT') : '') + (s.weakness.count > 1 ? t(' · te pasó en {n} replays', { n: s.weakness.count }) : '');
+  const recCard = (x) => mapCard({ ...x.map, owned: x.owned }, { score: x.fit * 100, fb: true, ppKey: x.map.dt ? 'dt' : 'nm' });
 
   function recSections(sections, title, sub, emptyMsg = t('Todavía no hay mapas que encajen (la base sigue descargándose).')) {
     if (!sections.length) return '';
@@ -673,7 +695,8 @@
     const shown = $$('.focus', focusEl.closest('section')).flatMap((f) => $$('.map[data-md5]', f).map((c) => cardMaps.get(c.dataset.md5)).filter(Boolean));
     const ex = new Set([...block.exclude, ...Object.keys(feedback), ...shown.map((m) => m.md5)]);
     const level = { ...block.level, stars: block.level.stars + starNudge() };
-    const [r] = L.recommend(block.db.recDb, [s.weakness], level, { perFocus: n, maxFocus: 1, exclude: ex, excludeSets: new Set(shown.map((m) => m.setId ?? m.md5)), owned: block.db.owned, pct: block.db.pct, filter: block.filter });
+    const pool = poolFor(block.db, block.dt);
+    const [r] = L.recommend(pool.recDb, [s.weakness], level, { perFocus: n, maxFocus: 1, exclude: ex, excludeSets: new Set(shown.map((m) => m.setId ?? m.md5)), owned: block.db.owned, pct: pool.pct, filter: block.filter });
     const box = $('.maps', focusEl);
     box.insertAdjacentHTML('beforeend', r.maps.map(recCard).join(''));
     if (r.maps.length < n) { const m = $('.more', focusEl); if (m) m.innerHTML = `<span class="muted">${t('No hay más mapas que encajen.')}</span>`; }
@@ -958,10 +981,12 @@
   async function renderComplete(list, player) {
     const A = list.map((r) => r.a);
     const weak = L.collectWeaknesses(A);
-    const levels = A.map(L.playerLevel);
+    // Si la mayoría de las partidas son con DT, el nivel sale de esas y se recomiendan mapas para jugar con DT.
+    const dtA = A.filter((a) => a.map.rate > 1), useDt = dtA.length > A.length / 2;
+    const levels = (useDt ? dtA : A.filter((a) => a.map.rate <= 1)).map(L.playerLevel);
     const level = { stars: median(levels.map((l) => l.stars)), bpm: median(levels.map((l) => l.bpm)) };
     const db = await loadDb();
-    const sections = recs(db, weak, level, A.map((a) => a.md5));
+    const sections = recs(db, weak, level, A.map((a) => a.md5), true, null, useDt);
     // patrones sumados
     const kinds = {};
     for (const a of A) for (const [k, g] of Object.entries(a.byKind)) {
@@ -978,7 +1003,7 @@
       <div class="panel">
         <h2>${t('Tu perfil')} <small>${esc(player)} · ${A.length} replays</small></h2>
         <div class="tiles" style="margin-top:0">
-          <div class="tile"><div class="k">${t('Nivel')}</div><div class="v">★${f1(level.stars)}</div><div class="s">${t('referencia para practicar')}</div></div>
+          <div class="tile"><div class="k">${t('Nivel')}</div><div class="v">★${f1(level.stars)}</div><div class="s">${useDt ? t('referencia para practicar, con DT') : t('referencia para practicar')}</div></div>
           <div class="tile"><div class="k">${t('BPM típico')}</div><div class="v">${Math.round(level.bpm)}</div><div class="s">${t('de lo que jugás')}</div></div>
           <div class="tile"><div class="k">${t('Precisión')}</div><div class="v">${(acc * 100).toFixed(1)}%</div><div class="s">${t('promedio')}</div></div>
           <div class="tile"><div class="k">${t('UR típico')}</div><div class="v">${f1(ur)}</div><div class="s">${t('mediana')}</div></div>
@@ -1077,18 +1102,31 @@
   }
 
   // ---------- buscar por habilidad ("Quiero practicar:") ----------
-  const SKILLS = ['streams', 'stamina', 'stream-speed', 'bursts', 'jumps', 'big-jumps', 'sharp-angles', 'wide-angles', 'mid-angles', 'sliders', 'rhythm-misses', 'reading', 'tech', 'alt', 'endurance'];
+  const SKILLS = ['streams', 'stamina', 'stream-speed', 'bursts', 'jumps', 'big-jumps', 'sharp-angles', 'wide-angles', 'mid-angles', 'sliders', 'rhythm-misses', 'reading', 'tech', 'alt', 'consistency', 'endurance'];
   // Hasta que carga la base de mapas, el botón no recarga la página: avisa que espere.
   let skillPending = false;
   $('#kForm').onsubmit = (e) => { e.preventDefault(); skillPending = true; $('#k-result').innerHTML = `<div class="muted" style="font-weight:700;margin:12px 0">${t('Cargando la base de mapas…')}</div>`; };
   let skillTyped = false; // si ya escribiste tu nivel, no se pisa
   // Nivel: el de tus últimos análisis (replay, análisis completo o perfil), si hay.
+  let skillDT = false; // "Sin mods" o "DT"
+  function setSkillDT(on) {
+    skillDT = on;
+    $$('#kMods [data-mod]').forEach((b) => b.classList.toggle('on', (b.dataset.mod === 'dt') === on));
+  }
+  $('#kMods').onclick = (e) => {
+    const b = e.target.closest('[data-mod]'); if (!b) return;
+    setSkillDT(b.dataset.mod === 'dt');
+    $('#kHint').textContent = skillDT ? t('Con DT: poné tus estrellas y BPM con DT (por ejemplo, un mapa de 180 BPM con DT son 270).') : t('Sin mods: poné tus estrellas y BPM de siempre.');
+    skillRerun();
+  };
   function fillLevel() {
     if (skillTyped) return;
     let lv = null;
     try { lv = JSON.parse(localStorage.getItem(LEVEL_KEY) || 'null'); } catch { lv = null; }
-    if (lv?.stars) { $('#kStars').value = f1(lv.stars); $('#kBpm').value = Math.round(lv.bpm); }
-    $('#kHint').textContent = lv?.stars ? t('Tu nivel sale de lo último que analizaste. Cambialo si querés.') : t('Poné tus estrellas y BPM de siempre (o analizá un replay y se completan solos).');
+    if (lv?.stars) { $('#kStars').value = f1(lv.stars); $('#kBpm').value = Math.round(lv.bpm); setSkillDT(!!lv.dt); }
+    $('#kHint').textContent = lv?.stars
+      ? (lv.dt ? t('Tu nivel sale de lo último que analizaste (con DT). Cambialo si querés.') : t('Tu nivel sale de lo último que analizaste. Cambialo si querés.'))
+      : t('Poné tus estrellas y BPM de siempre (o analizá un replay y se completan solos).');
   }
   // Filtros opcionales de "Por habilidad": AR, OD, CS y duración (los mismos botones que en Parecidos).
   const skillFilters = {};
@@ -1118,7 +1156,7 @@
       const level = { stars: Number(stars.value) || 4.5, bpm: Number(bpm.value) || 180 };
       const weak = [{ id: sel.value, weight: 1, count: 1, findings: [] }];
       const filtered = Object.keys(skillFilters).length > 0;
-      $('#k-result').innerHTML = recSections(recs(db, weak, level, [], false, filtered ? skillFilterOk : null), t('Para practicar'), t('un poco más fácil que tu nivel: así se entrena mejor'),
+      $('#k-result').innerHTML = recSections(recs(db, weak, level, [], false, filtered ? skillFilterOk : null, skillDT), t('Para practicar'), t('un poco más fácil que tu nivel: así se entrena mejor'),
         filtered ? t('Ningún mapa cumple esos filtros. Probá abrir un poco los rangos.') : undefined);
     };
     if (skillPending) $('#kForm').requestSubmit(); // lo tocaste mientras cargaba: se busca ahora
@@ -1336,7 +1374,11 @@
     // Para cubrir lo que te falta
     const weak = gaps.slice(0, 3).map((g) => ({ id: g.focus, weight: -g.z, count: 1, findings: [{ title: g.label }] }))
       .filter((g, i, a) => a.findIndex((x) => x.id === g.id) === i);
-    const sections = recs(db, weak, { stars: level.stars + 0.3, bpm: level.bpm }, scores.map((s) => s.map.md5));
+    // Top mayormente con DT: recomendar mapas para jugar con DT, con tu nivel con DT (estrellas con DT de tus top plays con DT).
+    const dtTop = top20.filter((s) => rateOf(modsOf(s)) > 1 && s.map.pp?.dt?.stars);
+    const useDt = dtShare > 0.5 && dtTop.length >= 3;
+    const recLevel = useDt ? { stars: median(dtTop.map((s) => s.map.pp.dt.stars)), bpm: median(dtTop.map((s) => s.map.bpm * 1.5)) } : level;
+    const sections = recs(db, weak, { stars: recLevel.stars + 0.3, bpm: recLevel.bpm }, scores.map((s) => s.map.md5), true, null, useDt);
     const ppKey = dtShare > 0.5 ? 'dt' : 'nm';
 
     $('#u-result').innerHTML = `
