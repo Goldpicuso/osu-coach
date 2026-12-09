@@ -87,7 +87,7 @@
       // Si la caché del navegador falla (pasa con archivos grandes), se pide de nuevo sin caché.
       const maps = await fetch('data/maps.json').then((r) => r.json()).catch(() => fetch('data/maps.json', { cache: 'no-store' }).then((r) => r.json()));
       ranked = L.decodeMaps(maps);
-      tagNames = L.tagNames(maps); // tags de osu! votados por jugadores (si la base ya los tiene)
+      tagNames = maps.tagNames ?? {}; // tags de osu! votados por jugadores (si la base ya los tiene)
       if (state.desktop) { // marca los mapas que ya tenés en tu carpeta Songs
         const have = new Set((await (await fetch(apiUrl('owned'))).json()).md5s);
         for (const m of ranked) m.owned = have.has(m.md5);
