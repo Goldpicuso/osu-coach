@@ -209,6 +209,7 @@ svg text { fill: var(--dim); font: 600 11px Nunito, sans-serif; }
 .map .fit { color: var(--pink); font-weight: 900; font-size: 18px; white-space: nowrap; }
 .map .by { color: var(--dim); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .map .by b { color: var(--muted); }
+.map .voted { color: var(--ok); font-size: 12px; font-weight: 800; white-space: nowrap; }
 .map .pp { color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; margin-top: 2px; }
 .map .pp b { color: var(--text); }
 .pplay { margin-top: 8px; font-weight: 800; color: var(--muted); }

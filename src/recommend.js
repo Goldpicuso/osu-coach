@@ -151,13 +151,17 @@ export function recommend(db, weaknesses, level, { perFocus = 4, maxFocus = 4, e
       const pop = 0.9 + 0.1 * Math.min(1, Math.log10(1 + (m.playcount ?? 0)) / 6);            // un poco de preferencia por mapas jugados
       // Tags de osu!: hasta +60% si los jugadores votaron lo que se quiere entrenar; ×0.35 si es un gimmick.
       const mt = mapTags(m, tagNames);
-      let tagMul = 1;
+      let tagMul = 1, voted = null; // voted: el tag que más lo empujó (para mostrarlo en la tarjeta)
       if (mt) {
         const want = FOCUS_TAGS[w.id];
-        if (want) tagMul += 0.6 * Math.min(1, Object.entries(want).reduce((s, [n, v]) => s + v * (mt[n] ?? 0), 0));
+        if (want) {
+          const hits = Object.entries(want).map(([n, v]) => [n, v * (mt[n] ?? 0)]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+          tagMul += 0.6 * Math.min(1, hits.reduce((s, [, v]) => s + v, 0));
+          if (hits[0]?.[1] >= 0.3) voted = hits[0][0];
+        }
         if ((AVOID_TAGS[w.id] ?? AVOID_TAGS._).some((pre) => Object.entries(mt).some(([n, v]) => n.startsWith(pre) && v >= 0.3))) tagMul *= 0.35;
       }
-      scored.push({ map: m, score: fit ** 2 * diff * pop * tagMul, fit, owned: owned.has(m.md5) });
+      scored.push({ map: m, score: fit ** 2 * diff * pop * tagMul, fit, voted, owned: owned.has(m.md5) });
     }
     scored.sort((a, b) => b.score - a.score);
     const picks = [];

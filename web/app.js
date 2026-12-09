@@ -447,7 +447,8 @@
   }
 
   // fb: botones "ya lo jugué / muy difícil / muy fácil" (solo en las recomendaciones)
-  function mapCard(m, { score, label = t('encaja'), ppKey = 'nm', fb = false } = {}) {
+  // voted: tag de osu! que confirma la habilidad (lo votaron jugadores); se muestra como "✓ votado: …"
+  function mapCard(m, { score, label = t('encaja'), ppKey = 'nm', fb = false, voted = null } = {}) {
     const set = m.setId, id = m.beatmapId;
     if (m.md5) cardMaps.set(m.md5, m);
     return `
@@ -463,6 +464,7 @@
         ${score != null ? `<div class="fit">${Math.round(score)}% ${label}</div>` : ''}
         <div class="by">${t('mapeado por <b>{x}</b>', { x: esc(m.creator) })}</div>
         <div class="by">${mmss(m.length)} · ${Math.round(m.bpm)} BPM</div>
+        ${voted ? `<div class="voted" title="${t('Los jugadores de osu! votaron este mapa con ese tag')}">${t('✓ votado: {x}', { x: esc(voted.split('/').pop()) })}</div>` : ''}
         ${m.pp?.[ppKey] ? `<div class="pp" title="${t('pp aproximado · sin mods: SS {a}pp / 98% {b}pp · con DT: SS {c}pp / 98% {d}pp', { a: m.pp.nm?.ss, b: m.pp.nm?.[98], c: m.pp.dt?.ss ?? '?', d: m.pp.dt?.[98] ?? '?' })}">≈ <b>${m.pp[ppKey].ss}pp</b> SS · ${m.pp[ppKey][98]}pp 98%${ppKey === 'dt' ? ' (DT)' : ''}</div>` : ''}
       </div>
       <div class="stats"><span>AR</span>${f1(m.ar)}<span>CS</span>${f1(m.cs)}<span>OD</span>${f1(m.od)}<span>HP</span>${f1(m.hp)}</div>
@@ -675,7 +677,7 @@
     return sections;
   }
   const targetText = (s) => t('apuntá a ★{s} · ~{b} BPM', { s: f1(s.target.stars), b: Math.round(s.target.bpm) }) + (s.block?.dt ? t(' · con DT') : '') + (s.weakness.count > 1 ? t(' · te pasó en {n} replays', { n: s.weakness.count }) : '');
-  const recCard = (x) => mapCard({ ...x.map, owned: x.owned }, { score: x.fit * 100, fb: true, ppKey: x.map.dt ? 'dt' : 'nm' });
+  const recCard = (x) => mapCard({ ...x.map, owned: x.owned }, { score: x.fit * 100, fb: true, ppKey: x.map.dt ? 'dt' : 'nm', voted: x.voted });
 
   function recSections(sections, title, sub, emptyMsg = t('Todavía no hay mapas que encajen (la base sigue descargándose).')) {
     if (!sections.length) return '';
@@ -1458,6 +1460,53 @@
     }
   }
 
+  // ---------- estilo según la comunidad (tags de osu! votados por jugadores) ----------
+  // Cada categoría junta tags: "skillset/jumps" y todos los "jumps/…", etc. focus: habilidad de "Por habilidad" para practicarla.
+  const COMM = [
+    { label: 'Saltos', color: '#ff66aa', tags: ['skillset/jumps', 'jumps/'], focus: 'jumps' },
+    { label: 'Streams', color: '#66ccff', tags: ['skillset/streams', 'streams/'], focus: 'streams' },
+    { label: 'Tech', color: '#b388ff', tags: ['skillset/tech', 'tech/', 'sliders/'], focus: 'tech' },
+    { label: 'Lectura', color: '#ffcc33', tags: ['skillset/reading', 'reading/'], focus: 'low-ar' },
+    { label: 'Precisión', color: '#88dd55', tags: ['skillset/precision'], focus: 'precision' },
+    { label: 'Alt', color: '#66ccff', tags: ['skillset/alt'], focus: 'alt' },
+  ];
+  const commCat = (name) => COMM.findIndex((c) => c.tags.some((p) => (p.endsWith('/') ? name.startsWith(p) : name === p)));
+  // Reparto de un mapa entre las categorías (0-1, suma 1), según los votos de sus tags. null si no tiene.
+  function commShares(m, names) {
+    const v = COMM.map(() => 0); let tot = 0;
+    for (const x of m?.tags ?? []) {
+      if (x.votes < 2) continue;
+      const c = commCat(names[x.id]?.[0] ?? '');
+      if (c >= 0) { v[c] += x.votes; tot += x.votes; }
+    }
+    return tot ? v.map((a) => a / tot) : null;
+  }
+  // Promedio de tu top (los primeros pesan más) contra el de un mapa ranked con tags. gaps: lo que casi no tenés.
+  function communityStyle(maps, db) {
+    const names = db.tagNames ?? {};
+    db.commBase ??= (() => {
+      const all = db.recDb.map((m) => commShares(m, names)).filter(Boolean);
+      return all.length ? COMM.map((_, i) => all.reduce((s, v) => s + v[i], 0) / all.length) : null;
+    })();
+    if (!db.commBase) return null;
+    let wsum = 0; const mine = COMM.map(() => 0), used = [];
+    maps.forEach((m, i) => { const v = commShares(m, names); if (!v) return; const w = 0.95 ** i; wsum += w; used.push(m); v.forEach((x, k) => { mine[k] += w * x; }); });
+    if (used.length < 10) return null; // muy pocos mapas de tu top tienen tags todavía
+    const share = mine.map((x) => x / wsum);
+    const cats = COMM.map((c, i) => ({ ...c, mine: share[i], base: db.commBase[i] }));
+    return { cats, count: used.length, total: maps.length, gaps: cats.filter((c) => c.base >= 0.05 && c.mine < c.base * 0.5).sort((a, b) => a.mine / a.base - b.mine / b.base).slice(0, 2) };
+  }
+  function communityHtml(comm) {
+    if (!comm) return '';
+    const max = Math.max(...comm.cats.map((c) => Math.max(c.mine, c.base)), 0.01);
+    return `<div class="muted" style="font-weight:800;margin:18px 0 6px">${t('Según los jugadores de osu!')} <small style="font-weight:700">${t('tags votados en {n} de tus {m} top plays', { n: comm.count, m: comm.total })}</small></div>
+      ${comm.cats.map((c) => `<div class="bar" style="grid-template-columns:90px 1fr 50px"><div style="color:${c.color};font-weight:800">${t(c.label)}</div>
+        <div class="track" style="position:relative;overflow:visible"><div class="fill" style="width:${(c.mine / max) * 100}%;background:${c.color}"></div>
+          <div title="${t('mapa ranked promedio')}" style="position:absolute;left:${(c.base / max) * 100}%;top:-3px;width:2px;height:16px;background:var(--dim)"></div></div>
+        <div class="n">${Math.round(c.mine * 100)}%</div></div>`).join('')}
+      <p class="muted" style="font-size:13px;margin:6px 0 0">${comm.gaps.length ? t('Casi no tenés mapas de {x} en tu top: abajo hay mapas para practicarlo.', { x: comm.gaps.map((c) => t(c.label).toLowerCase()).join(t(' y ')) }) : t('Tu top está bastante repartido.')} ${t('(la línea gris es un mapa ranked promedio)')}</p>`;
+  }
+
   function renderProfile(user, scores, db) {
     const w = scores.map((_, i) => 0.95 ** i);
     const wsum = w.reduce((a, b) => a + b, 0);
@@ -1483,9 +1532,13 @@
     const ref = scores.slice(0, 15).map((s) => s.map);
     const starsR = [Math.min(...ref.map((m) => m.stars)) - 0.2, Math.max(...ref.map((m) => m.stars)) + 0.3];
     const farm = L.findSimilar(db.recDb, L.averageVector(ref), { filters: { stars: starsR, exclude: new Set(scores.map((s) => s.map.md5)) }, limit: 10 });
-    // Para cubrir lo que te falta
-    const weak = gaps.slice(0, 3).map((g) => ({ id: g.focus, weight: -g.z, count: 1, findings: [{ title: g.label }] }))
-      .filter((g, i, a) => a.findIndex((x) => x.id === g.id) === i);
+    // Tu estilo según la comunidad: de qué son los mapas de tu top según los tags que votaron los jugadores.
+    const comm = communityStyle(scores.map((s) => s.map), db);
+    // Para cubrir lo que te falta: lo que casi no aparece en tu top (por nuestras medidas y por los tags).
+    const weak = [
+      ...gaps.slice(0, 3).map((g) => ({ id: g.focus, weight: -g.z, count: 1, findings: [{ title: g.label }] })),
+      ...(comm?.gaps ?? []).map((c) => ({ id: c.focus, weight: 1, count: 1, findings: [{ title: c.label }] })),
+    ].filter((g, i, a) => a.findIndex((x) => x.id === g.id) === i).slice(0, 4);
     // Top mayormente con DT: recomendar mapas para jugar con DT, con tu nivel con DT (estrellas con DT de tus top plays con DT).
     const dtTop = top20.filter((s) => rateOf(modsOf(s)) > 1 && s.map.pp?.dt?.stars);
     const useDt = dtShare > 0.5 && dtTop.length >= 3;
@@ -1538,6 +1591,7 @@
         <div class="muted" style="font-weight:800;margin:18px 0 6px">${t('Casi no tenés…')}</div>
         ${gaps.length ? gaps.slice(0, 5).map((g) => `<div class="wk"><div>${g.label}</div><div class="bar" style="margin:0;grid-template-columns:1fr"><div class="track"><div class="fill" style="width:${Math.min(100, -g.z * 50)}%;background:var(--miss)"></div></div></div><div class="n">${f1(g.z)}</div></div>`).join('') : `<div class="muted">${t('No hay huecos claros. ¡Top completo!')}</div>`}
         <p class="muted" style="font-size:13px;margin-top:14px">${t('Lo que casi no aparece en tu top suele ser lo que más te cuesta: abajo tenés mapas para practicarlo.')}</p>
+        ${communityHtml(comm)}
       </div>
     </section>
 
