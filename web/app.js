@@ -82,7 +82,7 @@
     let ranked, localOnly = [], tagNames = {};
     if (state.local && !state.desktop) {
       const j = await (await fetch(apiUrl('maps'))).json();
-      ranked = j.maps; localOnly = j.localOnly;
+      ranked = j.maps; localOnly = j.localOnly; tagNames = j.tagNames ?? {};
     } else {
       // Si la caché del navegador falla (pasa con archivos grandes), se pide de nuevo sin caché.
       const maps = await fetch('data/maps.json').then((r) => r.json()).catch(() => fetch('data/maps.json', { cache: 'no-store' }).then((r) => r.json()));
@@ -473,10 +473,9 @@
         <button data-similar="${m.md5 ?? ''}">${t('parecidos')}</button>
         ${set && m.md5 ? `<button data-pack="${m.md5}">${packHas(m) ? t('✓ en el pack') : t('+ pack')}</button>` : ''}
       </div>
-      ${fb && m.md5 ? `<div class="fb">
-        <button data-fb="played" title="${t('No me lo recomiendes más')}">${t('ya lo jugué')}</button>
-        <button data-fb="hard" title="${t('Recomendame mapas un poco más fáciles')}">${t('muy difícil')}</button>
-        <button data-fb="easy" title="${t('Recomendame mapas un poco más difíciles')}">${t('muy fácil')}</button>
+      ${(fb && m.md5) || m.tags?.length ? `<div class="mtools">
+        ${m.tags?.length ? `<button data-tags title="${t('Tags votados por jugadores en osu!')}">🏷 ${m.tags.length}</button>` : ''}
+        ${fb && m.md5 ? `<button data-fbmenu title="${t('¿Ya lo jugaste? ¿Muy difícil o muy fácil?')}">⋯</button>` : ''}
       </div>` : ''}
     </div>`;
   }
@@ -705,12 +704,65 @@
     if (r.maps.length < n) { const m = $('.more', focusEl); if (m) m.innerHTML = `<span class="muted">${t('No hay más mapas que encajen.')}</span>`; }
     return r.maps.length;
   }
+  // ---------- ventanita de una tarjeta de mapa (tags o "⋯") ----------
+  // Una sola, flotando sobre la página; recuerda de qué tarjeta salió (._card).
+  // Grupos de tags de osu! ("grupo/nombre"): nombre a mostrar y color.
+  const TAG_GROUPS = {
+    skillset: ['Habilidad', '#ff66aa'], jumps: ['Saltos', '#ff66aa'], streams: ['Streams', '#66ccff'], tech: ['Tech', '#b388ff'],
+    sliders: ['Sliders', '#b388ff'], reading: ['Lectura', '#ffcc33'], gimmick: ['Gimmick', '#ff9955'], style: ['Estilo', '#9a93a8'],
+    expression: ['Expresión', '#9a93a8'], meta: ['Meta', '#9a93a8'], additions: ['Extras', '#9a93a8'], context: ['Contexto', '#9a93a8'],
+  };
+  function closeMapPop() { $('#mpop')?.remove(); }
+  function openMapPop(anchor, html) {
+    closeMapPop();
+    const pop = document.createElement('div');
+    pop.id = 'mpop'; pop.className = 'mpop'; pop.innerHTML = html; pop._card = anchor.closest('.map');
+    document.body.appendChild(pop);
+    const r = anchor.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+    const left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left));
+    const top = r.bottom + 6 + h < window.innerHeight ? r.bottom + 6 : Math.max(8, r.top - h - 6);
+    Object.assign(pop.style, { left: `${left}px`, top: `${top}px` });
+  }
+  function tagsHtml(m) {
+    const names = state.db?.tagNames ?? {}, groups = new Map();
+    for (const tg of m.tags ?? []) {
+      const [full, desc] = names[tg.id] ?? []; if (!full) continue;
+      const [g, n] = full.includes('/') ? full.split('/') : ['other', full];
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push({ n, desc, votes: tg.votes });
+    }
+    if (!groups.size) return `<div class="muted">${t('Este mapa todavía no tiene tags.')}</div>`;
+    return `<div class="mpop-h">${t('Tags votados por jugadores en osu!')}</div>` + [...groups].map(([g, list]) => {
+      const [label, color] = TAG_GROUPS[g] ?? [g, '#9a93a8'];
+      return `<div class="tg"><span class="tg-g" style="color:${color}">${esc(t(label))}</span>${list.map((x) => `<span class="tg-c" style="--c:${color}" title="${esc(x.desc)}">${esc(x.n)}<b>${x.votes}</b></span>`).join('')}</div>`;
+    }).join('');
+  }
+  document.addEventListener('click', (e) => {
+    const tb = e.target.closest('[data-tags]');
+    if (tb) { const m = cardMaps.get(tb.closest('.map')?.dataset.md5); if (m) openMapPop(tb, tagsHtml(m)); return; }
+    const fm = e.target.closest('[data-fbmenu]');
+    if (fm) {
+      openMapPop(fm, `<div class="mpop-h">${t('¿Qué te pareció?')}</div><div class="mpop-btns">
+        <button data-fb="played" title="${t('No me lo recomiendes más')}">✓ ${t('ya lo jugué')}</button>
+        <button data-fb="hard" title="${t('Recomendame mapas un poco más fáciles')}">😵 ${t('muy difícil')}</button>
+        <button data-fb="easy" title="${t('Recomendame mapas un poco más difíciles')}">😴 ${t('muy fácil')}</button></div>`);
+      return;
+    }
+    if (!e.target.closest('#mpop')) closeMapPop();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMapPop(); });
+  window.addEventListener('scroll', closeMapPop, { passive: true });
+  window.addEventListener('hashchange', closeMapPop);
+
   document.addEventListener('click', (e) => {
     const more = e.target.closest('[data-more]');
     if (more) { moreFor(more.closest('.focus'), 4); return; }
     const b = e.target.closest('[data-fb]');
     if (!b) return;
-    const card = b.closest('.map'), focusEl = b.closest('.focus'), m = cardMaps.get(card.dataset.md5);
+    const card = b.closest('.map') ?? b.closest('#mpop')?._card;
+    closeMapPop();
+    if (!card?.isConnected) return;
+    const focusEl = card.closest('.focus'), m = cardMaps.get(card.dataset.md5);
     feedback[card.dataset.md5] = { k: b.dataset.fb, s: m?.stars ?? null, d: Date.now() };
     try { localStorage.setItem(FB_KEY, JSON.stringify(feedback)); } catch { /* sin lugar: igual se saca de la lista */ }
     notify({ played: t('Listo, no te lo vuelvo a recomendar.'), hard: t('Anotado: te voy a recomendar mapas un poco más fáciles.'), easy: t('Anotado: te voy a recomendar mapas un poco más difíciles.') }[b.dataset.fb]);

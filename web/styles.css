@@ -220,12 +220,25 @@ svg text { fill: var(--dim); font: 600 11px Nunito, sans-serif; }
 .map .actions a, .map .actions button { background: #000a; border: 0; border-radius: 8px; padding: 4px 8px; font: 800 12px Nunito, sans-serif; color: var(--muted); cursor: pointer; }
 .map .actions a:hover, .map .actions button:hover { color: var(--pink); }
 /* feedback de cada mapa recomendado y 'Mostrar más' */
-.map .fb { position: absolute; right: 120px; top: 6px; display: flex; gap: 4px; opacity: 0; transition: opacity .15s; }
-.map:hover .fb { opacity: 1; }
-.map .fb button { background: #000a; border: 0; border-radius: 8px; padding: 3px 7px; font: 800 11px Nunito, sans-serif; color: var(--dim); cursor: pointer; }
-.map .fb button:hover { color: var(--text); }
 .more { text-align: center; margin-top: 12px; }
 .more .btn { padding: 6px 16px; font-size: 13px; }
+/* botones chicos arriba a la izquierda de la tarjeta (sobre la portada): tags y "⋯" */
+.map .mtools { position: absolute; left: 6px; top: 6px; z-index: 2; display: flex; gap: 4px; opacity: 0; transition: opacity .15s; }
+.map:hover .mtools, .map .mtools:focus-within { opacity: 1; }
+.map .mtools button { background: #000c; border: 1px solid #ffffff22; border-radius: 8px; padding: 2px 7px; font: 800 12px Nunito, sans-serif; color: var(--text); cursor: pointer; }
+.map .mtools button:hover { border-color: var(--pink); color: var(--pink); }
+/* ventanita de tags / "¿qué te pareció?" */
+.mpop { position: fixed; z-index: 70; max-width: min(420px, 92vw); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px;
+  box-shadow: 0 18px 50px #000a; animation: rise .16s var(--ease) both; }
+.mpop-h { color: var(--muted); font-weight: 800; font-size: 12px; margin-bottom: 8px; }
+.mpop .tg { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 6px; }
+.mpop .tg-g { font-weight: 900; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; min-width: 74px; }
+.mpop .tg-c { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; font-weight: 800; font-size: 13px;
+  background: color-mix(in srgb, var(--c) 16%, transparent); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); color: var(--text); cursor: help; }
+.mpop .tg-c b { color: var(--c); font-size: 11px; }
+.mpop-btns { display: flex; flex-direction: column; gap: 4px; }
+.mpop-btns button { text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 7px 10px; font: 800 13px Nunito, sans-serif; color: var(--text); cursor: pointer; }
+.mpop-btns button:hover { border-color: var(--pink); color: var(--pink); }
 .empty { color: var(--muted); font-weight: 700; padding: 20px; text-align: center; background: var(--panel); border-radius: 12px; }
 
 /* visor */
