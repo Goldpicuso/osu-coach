@@ -9,11 +9,10 @@
 // Uso: node tools/fetch-ranked.js [--min 4.5] [--max 8] [--limit 100] [--cache carpeta]
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
-import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { BeatmapDecoder } from 'osu-parsers';
-import { api, downloadOsu } from '../src/osuApi.js';
+import { api, downloadOsuMd5 } from '../src/osuApi.js';
 import { fingerprint } from '../src/fingerprint.js';
 
 const args = Object.fromEntries(process.argv.slice(2).join(' ').split('--').filter(Boolean).map((a) => a.trim().split(/\s+/)));
@@ -117,8 +116,7 @@ process.on('SIGINT', async () => { await save(); console.log('\nGuardado. Volvé
 
 for (const meta of todo) {
   try {
-    const text = await downloadOsu(meta.beatmapId);
-    const md5 = createHash('md5').update(text).digest('hex');
+    const { text, md5 } = await downloadOsuMd5(meta.beatmapId); // md5 de los bytes (con BOM), igual que osu!
     await writeFile(new URL(`${meta.beatmapId}.osu.gz`, OSU_DIR), gzipSync(text));
     const old = byId.get(meta.beatmapId);
     if (old && old !== md5) delete db[old];

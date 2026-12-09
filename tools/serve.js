@@ -4,14 +4,13 @@
 import { createServer } from 'node:http';
 import { readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
-import { createHash } from 'node:crypto';
 import { BeatmapDecoder } from 'osu-parsers';
 import { fingerprint } from '../src/fingerprint.js';
 import { mapPp } from '../src/pp.js';
 import { extname, join, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildIndex } from '../src/songsIndex.js';
-import { downloadOsu, api } from '../src/osuApi.js';
+import { downloadOsu, downloadOsuMd5, api } from '../src/osuApi.js';
 
 // STATIC=1 sirve dist/ sin API (así se comporta la versión publicada).
 const STATIC = !!process.env.STATIC;
@@ -84,8 +83,7 @@ async function mapInfo(beatmapId) {
   extra ??= await loadJson('extra-maps.json');
   if (extra[beatmapId]) return extra[beatmapId];
   try {
-    const text = await downloadOsu(beatmapId);
-    const md5 = createHash('md5').update(text).digest('hex');
+    const { text, md5 } = await downloadOsuMd5(beatmapId); // md5 de los bytes (con BOM), igual que osu!
     const fp = fingerprint(new BeatmapDecoder().decodeFromString(text, { parseStoryboard: false }));
     if (!fp) return null;
     const apiStars = (await loadJson('ranked-list.json')).maps?.[beatmapId]?.stars;

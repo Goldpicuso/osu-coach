@@ -12,11 +12,10 @@
 // Uso: node tools/update-maps.js <url de la página> [--max-new 2500] [--max-tags 1500] [--min 4.5] [--max 8] [--out dist]
 // Necesita OSU_CLIENT_ID y OSU_CLIENT_SECRET (variables de entorno o .env).
 import { writeFile, mkdir, rm, appendFile } from 'node:fs/promises';
-import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { BeatmapDecoder } from 'osu-parsers';
-import { api, downloadOsu } from '../src/osuApi.js';
+import { api, downloadOsuMd5 } from '../src/osuApi.js';
 import { fingerprint } from '../src/fingerprint.js';
 import { mapPp } from '../src/pp.js';
 import { toRow, makeData, FIELDS, SITE_FILES, HEADERS } from './map-rows.js';
@@ -93,11 +92,14 @@ const batch = todo.slice(0, MAX_NEW);
 console.log(`Cambios: ${removed} sacados (graveyard), ${updated} con estado nuevo, ${todo.length} para bajar (esta vez: ${batch.length}).`);
 
 const decoder = new BeatmapDecoder();
-let added = 0, fails = 0;
+let added = 0, fails = 0, md5Diff = 0;
 for (const meta of batch) {
   try {
-    const text = await downloadOsu(meta.beatmapId);
-    const md5 = createHash('md5').update(text).digest('hex');
+    const { text, md5: got } = await downloadOsuMd5(meta.beatmapId);
+    // El md5 que vale es el de osu! (con ese lo buscan los replays). Si el .osu bajado no coincide (lo editaron
+    // justo, por ejemplo), se guarda igual el de osu!: si no, se volvería a bajar en todas las corridas.
+    if (meta.md5 && got !== meta.md5) md5Diff++;
+    const md5 = meta.md5 || got;
     const fp = fingerprint(decoder.decodeFromString(text, { parseStoryboard: false }));
     if (!fp) { rows.delete(meta.beatmapId); continue; }
     let p = null;
@@ -110,7 +112,7 @@ for (const meta of batch) {
 
 // ---------- 3b) tags de osu! (votados por jugadores) ----------
 const today = Math.floor(Date.now() / 864e5), TAG_DAYS = 30;
-let tagNames = pub.tagNames ?? null, tagged = 0, tagFails = 0;
+let tagNames = pub.tagNames ?? null, tagged = 0, tagFails = 0, md5Fixed = 0;
 try {
   const r = await api('tags');
   tagNames = Object.fromEntries(r.tags.filter((tg) => tg.ruleset_id == null || tg.ruleset_id === 0).map((tg) => [tg.id, [tg.name, tg.description ?? '']]));
@@ -131,7 +133,12 @@ for (const [setId, s] of tagTodo) {
   try {
     const set = await api(`beatmapsets/${setId}`);
     const byId = new Map((set.beatmaps ?? []).map((b) => [b.id, b.top_tag_ids ?? []]));
+    const sums = new Map((set.beatmaps ?? []).map((b) => [b.id, b.checksum]));
     for (const row of s.rows) {
+      // De paso, corrige el md5 de los mapas que ya no cambian (ranked/approved/loved): bases viejas lo tenían
+      // calculado sin el BOM y no coincidía con el de osu! (el de los replays).
+      const sum = sums.get(row[col.beatmapId]);
+      if (sum && sum !== row[col.md5] && !VOLATILE.has(row[col.status])) { row[col.md5] = sum; md5Fixed++; }
       const top = (byId.get(row[col.beatmapId]) ?? []).filter((x) => !tagNames || tagNames[x.tag_id]).slice(0, 8);
       row[col.tags] = [today, ...top.flatMap((x) => [x.tag_id, x.count])];
     }
@@ -143,10 +150,10 @@ for (const [setId, s] of tagTodo) {
   if ((tagged + tagFails) % 250 === 0) console.log(`  tags: ${tagged + tagFails}/${tagTodo.length} · ${Math.round((Date.now() - t0) / 60000)} min`);
 }
 const neverAsked = [...sets.values()].filter((s) => s.day === -1).length;
-console.log(`Tags: ${tagged} sets actualizados, ${tagFails} errores · quedan ${Math.max(0, neverAsked - tagged)} sets sin pedir nunca.`);
+console.log(`Tags: ${tagged} sets actualizados (${md5Fixed} md5 corregidos), ${tagFails} errores · quedan ${Math.max(0, neverAsked - tagged)} sets sin pedir nunca.`);
 
 const changed = removed + updated + added + tagged > 0;
-console.log(`Listo: +${added} nuevos, ${fails} errores, ${removed} sacados, ${updated} actualizados · ${rows.size} en la base · faltan ${todo.length - batch.length} para la próxima.`);
+console.log(`Listo: +${added} nuevos (${md5Diff} con un .osu distinto al de osu!), ${fails} errores, ${removed} sacados, ${updated} actualizados · ${rows.size} en la base · faltan ${todo.length - batch.length} para la próxima.`);
 
 // ---------- 4) dist/ ----------
 if (changed) {

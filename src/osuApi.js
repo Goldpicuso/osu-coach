@@ -1,6 +1,7 @@
 // Cliente mínimo de la API v2 de osu! (credenciales de la app, solo lectura pública).
 // Lee OSU_CLIENT_ID y OSU_CLIENT_SECRET del archivo .env del proyecto.
 import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 
 const BASE = 'https://osu.ppy.sh';
 const UA = 'osu-coach (herramienta de práctica, en desarrollo)';
@@ -69,10 +70,17 @@ export async function api(path, params = {}) {
 
 // El .osu de una dificultad (no necesita token).
 export async function downloadOsu(beatmapId) {
+  return (await downloadOsuMd5(beatmapId)).text;
+}
+
+// El .osu y su md5. El md5 sale de los bytes tal cual: muchos .osu empiezan con una marca invisible (BOM)
+// que se pierde al pasarlos a texto, y con el texto el md5 da distinto al de osu! (el que usan los replays).
+export async function downloadOsuMd5(beatmapId) {
   return withRetry(async () => {
     await throttle(1000);
     const res = await fetch(`${BASE}/osu/${beatmapId}`, { headers: { 'User-Agent': UA } });
     if (!res.ok) throw new Error(`Descarga ${res.status} del mapa ${beatmapId}`);
-    return res.text();
+    const bytes = Buffer.from(await res.arrayBuffer());
+    return { text: bytes.toString('utf8').replace(/^﻿/, ''), md5: createHash('md5').update(bytes).digest('hex') };
   });
 }
