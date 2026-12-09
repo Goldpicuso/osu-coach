@@ -448,7 +448,8 @@
 
   // fb: botones "ya lo jugué / muy difícil / muy fácil" (solo en las recomendaciones)
   // voted: tag de osu! que confirma la habilidad (lo votaron jugadores); se muestra como "✓ votado: …"
-  function mapCard(m, { score, label = t('encaja'), ppKey = 'nm', fb = false, voted = null } = {}) {
+  // note: línea corta extra (por ejemplo "+12pp a tu total"), en el mismo lugar que "✓ votado"
+  function mapCard(m, { score, label = t('encaja'), ppKey = 'nm', fb = false, voted = null, note = null } = {}) {
     const set = m.setId, id = m.beatmapId;
     if (m.md5) cardMaps.set(m.md5, m);
     return `
@@ -464,6 +465,7 @@
         ${score != null ? `<div class="fit">${Math.round(score)}% ${label}</div>` : ''}
         <div class="by">${t('mapeado por <b>{x}</b>', { x: esc(m.creator) })}</div>
         <div class="by">${mmss(m.length)} · ${Math.round(m.bpm)} BPM</div>
+        ${note ? `<div class="voted">${esc(note)}</div>` : ''}
         ${voted ? `<div class="voted" title="${t('Los jugadores de osu! votaron este mapa con ese tag')}">${t('✓ votado: {x}', { x: esc(voted.split('/').pop()) })}</div>` : ''}
         ${m.pp?.[ppKey] ? `<div class="pp" title="${t('pp aproximado · sin mods: SS {a}pp / 98% {b}pp · con DT: SS {c}pp / 98% {d}pp', { a: m.pp.nm?.ss, b: m.pp.nm?.[98], c: m.pp.dt?.ss ?? '?', d: m.pp.dt?.[98] ?? '?' })}">≈ <b>${m.pp[ppKey].ss}pp</b> SS · ${m.pp[ppKey][98]}pp 98%${ppKey === 'dt' ? ' (DT)' : ''}</div>` : ''}
       </div>
@@ -1507,6 +1509,7 @@
       <p class="muted" style="font-size:13px;margin:6px 0 0">${comm.gaps.length ? t('Casi no tenés mapas de {x} en tu top: abajo hay mapas para practicarlo.', { x: comm.gaps.map((c) => t(c.label).toLowerCase()).join(t(' y ')) }) : t('Tu top está bastante repartido.')} ${t('(la línea gris es un mapa ranked promedio)')}</p>`;
   }
 
+  let farmScales = null; // escalas de similitud por base (sin mods / con DT): se calculan una vez
   function renderProfile(user, scores, db) {
     const w = scores.map((_, i) => 0.95 ** i);
     const wsum = w.reduce((a, b) => a + b, 0);
@@ -1528,10 +1531,24 @@
     const level = { stars: median(top20.map((s) => s.map.stars)), bpm: median(top20.map((s) => s.map.bpm)) };
     const effBpm = median(top20.map((s) => s.map.bpm * rateOf(modsOf(s))));
 
-    // Para sumar pp: parecidos a tu top 15
+    // Para sumar pp: parecidos a tu top 15, pero solo los que con 98% te dan más pp que tu play #100,
+    // y con tu mod principal (top mayormente con DT → mapas con DT, con sus estrellas y su pp con DT).
+    const farmDt = dtShare > 0.5;
     const ref = scores.slice(0, 15).map((s) => s.map);
-    const starsR = [Math.min(...ref.map((m) => m.stars)) - 0.2, Math.max(...ref.map((m) => m.stars)) + 0.3];
-    const farm = L.findSimilar(db.recDb, L.averageVector(ref), { filters: { stars: starsR, exclude: new Set(scores.map((s) => s.map.md5)) }, limit: 10 });
+    const mainPlays = scores.slice(0, 15).filter((s) => (rateOf(modsOf(s)) > 1) === farmDt);
+    const refStars = (mainPlays.length >= 3 ? mainPlays : scores.slice(0, 15)).map((s) => (farmDt ? s.map.pp?.dt?.stars ?? s.map.stars : s.map.stars));
+    const starsR = [Math.min(...refStars) - 0.3, Math.max(...refStars) + 0.5];
+    const farmPool = poolFor(db, farmDt).recDb;
+    const ppTop = scores.map((s) => s.pp ?? 0).sort((a, b) => b - a);
+    const ppFloor = ppTop.length >= 100 ? ppTop[99] : 0; // con menos de 100 plays, cualquier mapa suma
+    const weighted = (list) => list.slice(0, 100).reduce((sum, p, i) => sum + p * 0.95 ** i, 0);
+    const gainOf = (p) => Math.round(weighted([...ppTop, p].sort((a, b) => b - a)) - weighted(ppTop));
+    const ppOf = (m) => m.pp?.[farmDt ? 'dt' : 'nm']?.[98] ?? 0;
+    farmScales ??= new Map();
+    if (!farmScales.has(farmDt)) farmScales.set(farmDt, L.buildScales(farmPool));
+    const farm = L.findSimilar(farmPool, L.averageVector(ref), { filters: { stars: starsR, exclude: new Set(scores.map((s) => s.map.md5)) }, limit: 120, scales: farmScales.get(farmDt) })
+      .filter((r) => ppOf(r.map) > ppFloor).slice(0, 10).map((r) => ({ ...r, gain: gainOf(ppOf(r.map)) }));
+    const hrShare = scores.filter((s) => modsOf(s).includes('HR')).length / scores.length;
     // Tu estilo según la comunidad: de qué son los mapas de tu top según los tags que votaron los jugadores.
     const comm = communityStyle(scores.map((s) => s.map), db);
     // Para cubrir lo que te falta: lo que casi no aparece en tu top (por nuestras medidas y por los tags).
@@ -1596,8 +1613,9 @@
     </section>
 
     <section>
-      <h2>${t('Para sumar pp')} <small>${t('parecidos a tus mejores jugadas')}${dtShare > 0.5 ? t(' · tu top es mayormente con DT: el pp que se muestra es con DT') : ''}</small></h2>
-      ${farm.length ? `<div class="maps">${farm.map((r) => mapCard({ ...r.map, owned: db.owned.has(r.map.md5) }, { score: r.match, label: t('parecido'), ppKey })).join('')}</div>` : `<div class="empty">${t('Todavía no hay suficientes mapas en la base.')}</div>`}
+      <h2>${t('Para sumar pp')} <small>${ppFloor ? t('parecidos a tu top y que con 98% superan tu play #100 ({x}pp)', { x: Math.round(ppFloor) }) : t('parecidos a tus mejores jugadas')}${farmDt ? t(' · tu top es mayormente con DT: mapas para jugar con DT') : ''}${hrShare > 0.5 ? t(' · tu top es mayormente con HR: el pp que se muestra es sin mods (con HR da un poco más)') : ''}</small></h2>
+      ${farm.length ? `<div class="maps">${farm.map((r) => mapCard({ ...r.map, owned: db.owned.has(r.map.md5) }, { score: r.match, label: t('parecido'), ppKey: farmDt ? 'dt' : 'nm', note: r.gain > 0 ? t('+{x}pp a tu total con 98%', { x: r.gain }) : null })).join('')}</div>`
+        : `<div class="empty">${ppFloor ? t('No encontré mapas parecidos a tu top que con 98% superen tu play #100 ({x}pp). Probá "Por habilidad" en Mapas.', { x: Math.round(ppFloor) }) : t('Todavía no hay suficientes mapas en la base.')}</div>`}
     </section>
     ${recSections(sections, t('Para cubrir lo que te falta'), t('lo que casi no aparece en tu top, un poco por encima de tu nivel'))}
 

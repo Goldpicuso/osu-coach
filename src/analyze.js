@@ -240,10 +240,16 @@ const mean = (a) => a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0;
 const std = (a) => { const m = mean(a); return Math.sqrt(mean(a.map((v) => (v - m) ** 2))); };
 const pct = (n, d) => d ? Math.round(1000 * n / d) / 10 : 0;
 
-function groupStats(list) {
+// Error que vino del slider (le pegaste a la cabeza pero soltaste la tecla o te saliste): no es culpa del patrón
+// (salto, stream...) en el que cae la nota, así que no se cuenta ahí; tiene su propia conclusión ("Rompés sliders").
+const sliderCaused = (o) => o.isSlider && o.headHit && (o.sliderBreak || o.missedEnd);
+
+// patterns: true = estadística por tipo de patrón (no cuenta los errores que vinieron del slider).
+function groupStats(list, patterns = false) {
   const n = list.length;
-  const miss = list.filter((o) => o.result === 0).length;
-  const meh = list.filter((o) => o.result === 100 || o.result === 50).length;
+  const bad = (o) => !(patterns && sliderCaused(o));
+  const miss = list.filter((o) => o.result === 0 && bad(o)).length;
+  const meh = list.filter((o) => (o.result === 100 || o.result === 50) && bad(o)).length;
   return { n, miss, meh, missRate: pct(miss, n), badRate: pct(miss + meh, n) };
 }
 
@@ -295,13 +301,13 @@ export function analyze(score, beatmap, replayInfo = {}) {
   }
 
   const byKind = {};
-  for (const k of ['salto grande', 'salto', 'burst', 'stream largo', 'otro']) byKind[k] = groupStats(objs.filter((o) => o.kind === k));
+  for (const k of ['salto grande', 'salto', 'burst', 'stream largo', 'otro']) byKind[k] = groupStats(objs.filter((o) => o.kind === k), true);
 
   const jumps = objs.filter((o) => o.kind.startsWith('salto') && o.angle !== null);
   const byAngle = {
-    'cerrado (<70°, ida y vuelta)': groupStats(jumps.filter((o) => o.angle < 70)),
-    'medio (70°-130°)': groupStats(jumps.filter((o) => o.angle >= 70 && o.angle <= 130)),
-    'abierto (>130°, casi en línea)': groupStats(jumps.filter((o) => o.angle > 130)),
+    'cerrado (<70°, ida y vuelta)': groupStats(jumps.filter((o) => o.angle < 70), true),
+    'medio (70°-130°)': groupStats(jumps.filter((o) => o.angle >= 70 && o.angle <= 130), true),
+    'abierto (>130°, casi en línea)': groupStats(jumps.filter((o) => o.angle > 130), true),
   };
 
   // Streams: ¿empeorás hacia el final? (fatiga / no aguantás la velocidad)
@@ -337,6 +343,34 @@ export function analyze(score, beatmap, replayInfo = {}) {
   const mehByKind = {};
   for (const o of mehs) mehByKind[o.kind] = (mehByKind[o.kind] || 0) + 1;
   const mehTimed = mehs.filter((o) => o.hitError !== undefined);
+
+  // ---- Nervios: cortes de combo en partes tranquilas y "chokes" cerca del final ----
+  // Densidad local: notas por segundo (reales) en ±2 s. Las partes "tranquilas" son las de densidad baja.
+  const dens = objs.map((o, i) => {
+    let a = i, b = i;
+    while (a > 0 && o.time - objs[a - 1].time <= 2000 * rate) a--;
+    while (b < objs.length - 1 && objs[b + 1].time - o.time <= 2000 * rate) b++;
+    return (b - a + 1) / 4;
+  });
+  const sortedDens = [...dens].sort((x, y) => x - y);
+  const dMed = sortedDens[sortedDens.length >> 1] ?? 0, dP75 = sortedDens[Math.floor(sortedDens.length * 0.75)] ?? 0;
+  const breaks = []; // cada corte de combo: miss o slider roto, con el combo que venías haciendo
+  let run = 0;
+  objs.forEach((o, i) => {
+    if (o.result === 0 || o.sliderBreak) {
+      breaks.push({ i, t: o.time, combo: run, easy: dens[i] <= dMed, slider: !!o.sliderBreak && o.result !== 0, kind: o.kind });
+      run = 0;
+    } else run++;
+  });
+  const hardObjs = objs.filter((o, i) => dens[i] >= dP75);
+  const hard = groupStats(hardObjs, true);
+  // Choke: se cortó un combo largo (40%+ del mapa, mínimo 100) en el último 40% del mapa.
+  const choke = breaks.filter((b) => b.combo >= Math.max(100, objs.length * 0.4) && b.i >= objs.length * 0.6).sort((a, b) => b.combo - a.combo)[0] ?? null;
+  const nerves = {
+    breaks: breaks.length, easyBreaks: breaks.filter((b) => b.easy).map((b) => ({ t: b.t, slider: b.slider })),
+    hardBadRate: hard.badRate, hardN: hard.n,
+    choke: choke && { t: choke.t, combo: choke.combo, at: Math.round((100 * choke.i) / objs.length), slider: choke.slider },
+  };
 
   const misses = objs.filter((o) => o.result === 0);
   const missKinds = {};
@@ -390,7 +424,7 @@ export function analyze(score, beatmap, replayInfo = {}) {
       notesByKind: Object.fromEntries(Object.entries(byKind).map(([k, g]) => [k, g.n])),
     },
     aim: { jumpSamples: along.length, overaim: mean(along) },
-    byKind, byAngle, streamHalf, quarters, missKinds,
+    byKind, byAngle, streamHalf, quarters, missKinds, nerves,
     // Línea de tiempo compacta (para gráficos en la interfaz)
     objects: objs.map((o) => ({
       t: Math.round(o.time), kind: o.kind, slider: o.isSlider, result: o.result,
@@ -563,6 +597,23 @@ function findings(r) {
   } else if (nm >= 4 && (mk['sin tocar'] || 0) / nm >= 0.5) {
     add('rhythm-misses', 'info', 'Muchos misses sin tocar',
       ['{a} de {n} misses fueron notas que no tocaste: suele pasar al perder el ritmo o desincronizar las teclas.', { a: mk['sin tocar'], n: nm }], null);
+  }
+
+  // Nervios: pocos cortes de combo, en partes tranquilas, mientras lo difícil salió bien. No es técnica.
+  const nv = r.nerves, clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+  if (nv && nv.breaks >= 1 && nv.breaks <= 6 && nv.easyBreaks.length / nv.breaks >= 0.5 && nv.hardN >= 30 && nv.hardBadRate <= Math.max(2, base)) {
+    const only = nv.easyBreaks.length === nv.breaks;
+    add('nerves', only && nv.breaks <= 3 ? 'alta' : 'media', 'Cortaste el combo en partes tranquilas',
+      [only ? 'Tus {n} cortes de combo fueron en partes lentas del mapa ({times}), y las partes más difíciles te salieron bien ({h}% de errores).'
+        : '{a} de tus {n} cortes de combo fueron en partes lentas del mapa ({times}), y las partes más difíciles te salieron bien ({h}% de errores).',
+      { a: nv.easyBreaks.length, n: nv.breaks, times: nv.easyBreaks.slice(0, 3).map((b) => clock(b.t)).join(', '), h: nv.hardBadRate }],
+      'No parece falta de técnica sino nervios o desconcentración: en las partes lentas respirá, no aflojes la tecla en los sliders y seguí el ritmo con la cabeza. Jugar mapas largos ayuda a acostumbrarse a la presión.');
+  }
+  if (nv?.choke && r.score.fullyPlayed) { // en un fail/quit, "cerca del final" no tiene sentido
+    add('choke', 'media', 'Se te cortó el combo cerca del final',
+      [nv.choke.slider ? 'Ibas con {c}x y se cortó por un slider a los {t} ({p}% del mapa).' : 'Ibas con {c}x y se cortó a los {t} ({p}% del mapa).',
+        { c: nv.choke.combo, t: clock(nv.choke.t), p: nv.choke.at }],
+      'Es lo más común cuando un mapa ya te sale: la cabeza se adelanta al "lo voy a pasar". Practicá terminar mapas largos y jugá las partes del final con la misma calma que el principio.');
   }
 
   const q = r.quarters;
