@@ -246,9 +246,11 @@
       if (!rep.score.replay?.frames?.length) throw new Error(t('Este replay no tiene datos del cursor (pasa con scores bajados sin replay).'));
       const bm = await getBeatmap(rep.md5).catch((e) => { throw new Error(state.online ? e.message : t('no hay conexión con el servidor')); });
       await tick();
-      const { analysis, viewer } = L.analyzeReplay(rep, bm.osu);
+      const { analysis, viewer, audioFile } = L.analyzeReplay(rep, bm.osu);
       viewer.audio = bm.audio ? (bm.audio.startsWith('/') ? API + bm.audio : bm.audio) : null;
       if (!analysis.map.setId && bm.setId) analysis.map.setId = bm.setId;
+      // Sin la música en tu PC (web, o lazer): se baja el mapa del espejo y se saca la canción de ahí.
+      viewer.setId = analysis.map.setId; viewer.audioFile = audioFile;
       const db = await loadDb();
       // Jugado con DT: el nivel ya sale con DT (estrellas y BPM con el mod), así que se recomiendan mapas para jugar con DT.
       const sections = recs(db, L.collectWeaknesses([analysis]), L.playerLevel(analysis), [analysis.md5], true, null, analysis.map.rate > 1);
@@ -570,7 +572,7 @@
             </div>
             <span style="margin-left:auto;color:var(--muted);font-weight:800">🔊</span><input class="vol" id="vol" type="range" min="0" max="1" step="0.05" value="0.35">
           </div>
-          <div class="hint">${t('Espacio: play/pausa · ← →: 2 segundos · A / D: error anterior / siguiente · la ✕ y la línea punteada muestran dónde tocaste')}${D.viewer.audio ? '' : t(' · este mapa no tiene música disponible')}</div>
+          <div class="hint">${t('Espacio: play/pausa · ← →: 2 segundos · A / D: error anterior / siguiente · la ✕ y la línea punteada muestran dónde tocaste')}<span id="musicHint">${D.viewer.audio ? '' : D.viewer.setId && D.viewer.audioFile ? t(' · cargando la música…') : t(' · este mapa no tiene música disponible')}</span></div>
         </div>
         <div class="errs">
           <h3>${t('Errores')}</h3>
@@ -749,6 +751,26 @@
   }
 
   // ---------- visor ----------
+  // Música del mapa desde el espejo (osu.direct): baja el .osz, saca la canción y la deja en memoria (una vez por set).
+  const setAudio = new Map();
+  function mirrorAudio(setId, file) {
+    if (!setAudio.has(setId)) {
+      setAudio.set(setId, (async () => {
+        for (let k = 0; k < 50 && !window.fflate; k++) await new Promise((r) => setTimeout(r, 200)); // el lector de .zip carga aparte
+        if (!window.fflate) throw new Error('sin lector de zip');
+        const r = await fetch(mirror(setId));
+        if (!r.ok) throw new Error(`espejo: ${r.status}`);
+        const want = file.toLowerCase();
+        const unz = fflate.unzipSync(new Uint8Array(await r.arrayBuffer()), { filter: (f) => f.name.toLowerCase() === want });
+        const data = Object.values(unz)[0];
+        if (!data) throw new Error('el .osz no trae la canción');
+        const type = /.ogg$/i.test(file) ? 'audio/ogg' : /.wav$/i.test(file) ? 'audio/wav' : 'audio/mpeg';
+        return URL.createObjectURL(new Blob([data], { type }));
+      })().catch((e) => { setAudio.delete(setId); throw e; }));
+    }
+    return setAudio.get(setId);
+  }
+
   function setupViewer(V, A) {
     const objs = V.objects;
     const fmt = (ms) => { const s = Math.max(0, ms) / 1000; return `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`; };
@@ -769,6 +791,11 @@
     });
     t0 = viewer.start;
     state.viewer = viewer;
+    if (!V.audio && V.setId && V.audioFile) {
+      mirrorAudio(V.setId, V.audioFile)
+        .then((url) => { if (state.viewer !== viewer) return; viewer.setAudio(url, volume); $('#musicHint').textContent = ''; })
+        .catch(() => { if (state.viewer === viewer) $('#musicHint').textContent = t(' · no pude bajar la música de este mapa'); });
+    }
     pp.onclick = () => viewer.toggle();
     big.onclick = () => viewer.play();
     $('#cv').onclick = () => viewer.toggle();

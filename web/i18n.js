@@ -136,6 +136,8 @@
     'Espacio: play/pausa · ← →: 2 segundos · A / D: error anterior / siguiente · la ✕ y la línea punteada muestran dónde tocaste':
       'Space: play/pause · ← →: 2 seconds · A / D: previous / next mistake · the ✕ and the dotted line show where you clicked',
     ' · este mapa no tiene música disponible': ' · no music available for this map',
+    ' · cargando la música…': ' · loading the music…',
+    ' · no pude bajar la música de este mapa': ' · couldn’t download this map’s music',
     'Errores': 'Mistakes',
     'Tus errores a lo largo del mapa': 'Your mistakes across the map',
     'clic para verlo en el visor': 'click to see it in the viewer',

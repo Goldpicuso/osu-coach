@@ -73,6 +73,21 @@
       if (was) this.play();
     }
     setVolume(v) { if (this.audio) this.audio.volume = v; }
+    // Música que llega después de abrir el visor (por ejemplo, bajada del espejo): si ya está sonando, sigue desde acá.
+    setAudio(src, volume = 0.35) {
+      const t = this.now();
+      this.audio?.pause();
+      this.audio = new Audio(src);
+      this.audio.preload = 'auto';
+      this.audio.volume = volume;
+      this.audio.preservesPitch = true;
+      if (this.playing) {
+        this.time = t; this.t0 = performance.now();
+        this.audio.currentTime = Math.max(0, t / 1000);
+        this.audio.playbackRate = this.speed * this.d.rate;
+        this.audio.play().catch(() => {});
+      }
+    }
     // skin: objeto de OsuSkin (o null para el aspecto por defecto). skinColors: usar los colores de combo del skin.
     setSkin(skin, skinColors = true) { this.skin = skin; this.skinColors = skinColors; }
 
