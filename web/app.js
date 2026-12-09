@@ -1190,9 +1190,15 @@
     const sel = $('#kFocus'), stars = $('#kStars'), bpm = $('#kBpm');
     renderSkillFilters();
     sel.innerHTML = SKILLS.filter((id) => L.FOCUS[id]).map((id) => `<option value="${id}">${esc(t(L.FOCUS[id].label))}</option>`).join('');
-    // Botones: elegir uno busca al toque.
-    const chips = $('#kSkills');
-    chips.innerHTML = `<div class="g" style="grid-column:1/-1;font-size:14px;text-transform:none;letter-spacing:0">${t('Quiero practicar:')}</div>` + SKILL_GROUPS.map(([g, ids]) => {
+    // "Quiero practicar:" es un botón que abre una tarjetita con las habilidades por grupo; elegir una cierra y busca.
+    const chips = $('#kSkills'), pick = $('#kPick');
+    const showPick = () => { $('#kPickName').textContent = t(SKILL_SHORT[sel.value] ?? L.FOCUS[sel.value]?.label ?? ''); pick.title = t(L.FOCUS[sel.value]?.label ?? ''); };
+    const openCard = (on) => { chips.hidden = !on; pick.setAttribute('aria-expanded', String(on)); };
+    pick.onclick = () => openCard(chips.hidden);
+    document.addEventListener('click', (e) => { if (!chips.hidden && !e.target.closest('.pickwrap')) openCard(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') openCard(false); });
+    showPick();
+    chips.innerHTML = SKILL_GROUPS.map(([g, ids]) => {
       const ok = ids.filter((id) => L.FOCUS[id]);
       return ok.length ? `<div class="g">${t(g)}</div><div class="seg">${ok.map((id) => `<button type="button" class="btn${id === sel.value ? ' on' : ''}" data-skill="${id}" title="${esc(t(L.FOCUS[id].label))}">${esc(t(SKILL_SHORT[id] ?? L.FOCUS[id].label))}</button>`).join('')}</div>` : '';
     }).join('');
@@ -1200,6 +1206,7 @@
       const b = e.target.closest('[data-skill]'); if (!b) return;
       sel.value = b.dataset.skill;
       $$('[data-skill]', chips).forEach((x) => x.classList.toggle('on', x === b));
+      showPick(); openCard(false);
       $('#kForm').requestSubmit();
     };
     stars.oninput = bpm.oninput = () => { skillTyped = true; };
