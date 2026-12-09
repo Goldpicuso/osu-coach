@@ -1090,7 +1090,7 @@
   const wordsOf = (q) => fold(q).split(/\s+/).filter(Boolean);
   const textOk = (m, words) => words.every((w) => textOf(m).includes(w));
   // El tope de un filtro vale como "o más": 10:00 = 10 minutos o más, ★10 = 10 estrellas o más.
-  const fmtHi = (f, v) => (v >= f.max ? `${f.fmt(f.max)}+` : f.fmt(v));
+  const fmtHi = (f, v) => (v >= f.max ? (f.key === 'year' ? f.fmt(f.max) : `${f.fmt(f.max)}+`) : f.fmt(v));
   const inRange = (v, r) => !r || (v >= r[0] && v <= r[1]);
   const fget = (f, m) => (f.get ? f.get(m) : m[f.key]);
 
@@ -1168,9 +1168,9 @@
       ? (lv.dt ? t('Tu nivel sale de lo último que analizaste (con DT). Cambialo si querés.') : t('Tu nivel sale de lo último que analizaste. Cambialo si querés.'))
       : t('Poné tus estrellas y BPM de siempre (o analizá un replay y se completan solos).');
   }
-  // Filtros opcionales de "Por habilidad": AR, OD, CS y duración (los mismos botones que en Parecidos).
+  // Filtros opcionales de "Por habilidad": AR, OD, CS, duración y año (ej. AR bajo + 2008-2014 = mapas viejos) (los mismos botones que en Parecidos).
   const skillFilters = {};
-  const SKILL_FILTERS = ['ar', 'od', 'cs', 'length'].map((k) => FILTERS.find((f) => f.key === k));
+  const SKILL_FILTERS = ['ar', 'od', 'cs', 'length', 'year'].map((k) => FILTERS.find((f) => f.key === k));
   const skillRerun = () => { if ($('#k-result .focus')) $('#kForm').requestSubmit(); }; // si ya buscaste, se actualiza solo
   function renderSkillFilters() {
     const box = $('#kFilters');
