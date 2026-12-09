@@ -26,11 +26,13 @@ export const FOCUS = {
   // Consistencia: para practicar sacar FC. Mapas algo largos, ritmo y sliders parejos, un poco más fáciles que tu nivel.
   consistency:    { label: 'Consistencia (sacar FC)', traits: { steadyRhythm: 1, steadySv: 0.6, length: 0.6, density: 0.3 }, bpm: 0.95, stars: -0.6, minLength: 90 },
   // Low AR: leer notas que aparecen tarde. Precisión: círculos chicos. Finger control: bursts cortos y ritmo que cambia.
+  // Low AR, Finger control y Alt se ajustaron con los tags de la comunidad (tools/check-skills.js): para osu!, "alt"
+  // son mapas densos y de velocidad con muchos sliders (no streams largos), y "reading" suele ser AR bajo y notas encimadas.
   // when: condición que tiene que cumplir el mapa (con DT se mira el AR con DT).
-  'low-ar':         { label: 'Lectura con AR bajo', traits: { lowAr: 1, density: 0.6, jumps: 0.3 }, bpm: 1, stars: -0.4, when: (m) => m.ar <= 8.5 },
+  'low-ar':         { label: 'Lectura con AR bajo', traits: { lowAr: 1, density: 0.8, sharpAngles: 0.5, sliders: 0.3 }, bpm: 1, stars: -0.4, when: (m) => m.ar <= 8.5 },
   precision:        { label: 'Precisión (círculos chicos)', traits: { cs: 1, jumps: 0.6, jumpSpacing: 0.3 }, bpm: 0.95, stars: -0.4, when: (m) => m.cs >= 5 },
-  'finger-control': { label: 'Finger control (bursts y ritmo cambiante)', traits: { bursts: 1, rhythm: 0.8, fewStreams: 0.4 }, bpm: 1, stars: -0.3 },
-  alt:            { label: 'Alt (alternar en streams y bursts)', traits: { bursts: 1, streams: 0.8, speedShare: 0.6, density: 0.4 }, bpm: 0.95, stars: -0.4 },
+  'finger-control': { label: 'Finger control (bursts y ritmo cambiante)', traits: { speedShare: 1, density: 0.8, bursts: 0.8, rhythm: 0.3 }, bpm: 1, stars: -0.3 },
+  alt:            { label: 'Alt (alternar en streams y bursts)', traits: { density: 1, speedShare: 1, sliders: 0.5, bursts: 0.3 }, bpm: 0.95, stars: -0.4 },
 };
 const SEVERITY = { alta: 3, media: 2, baja: 1, info: 1 };
 
@@ -49,8 +51,8 @@ export const FOCUS_TAGS = {
   overaim: { 'tech/aim control': 1 },
   sliders: { 'tech/slider tech': 1, 'sliders/complex slidershapes': 0.6, 'sliders/complex sv': 0.6 },
   'rhythm-misses': { 'tech/finger control': 0.6, 'meta/variable timing': 0.5 },
-  reading: { 'skillset/reading': 1, 'reading/visually dense': 0.8, 'reading/overlaps': 0.6 },
-  'low-ar': { 'skillset/reading': 0.5 },
+  reading: { 'reading/visually dense': 1, 'skillset/reading': 0.4 },
+  'low-ar': { 'skillset/reading': 1, 'reading/overlaps': 0.8, 'reading/visually dense': 0.4 },
   tech: { 'skillset/tech': 1, 'tech/slider tech': 0.8, 'tech/finger control': 0.6, 'tech/aim control': 0.5, 'sliders/complex sv': 0.4 },
   precision: { 'skillset/precision': 1 },
   'finger-control': { 'tech/finger control': 1, 'streams/bursts': 0.3 },
@@ -75,10 +77,9 @@ function mapTags(m, names) {
   return t;
 }
 
-const TRAITS = ['streams', 'maxStream', 'avgStream', 'bursts', 'jumps', 'bigJumps', 'jumpSpacing', 'sharpAngles', 'wideAngles', 'sliders', 'svVariety', 'rhythm', 'density', 'ar', 'speedShare', 'hardSliders', 'steadyRhythm', 'steadySv', 'length', 'cs', 'lowAr', 'fewStreams'];
+const TRAITS = ['streams', 'maxStream', 'avgStream', 'bursts', 'jumps', 'bigJumps', 'jumpSpacing', 'sharpAngles', 'wideAngles', 'sliders', 'svVariety', 'rhythm', 'density', 'ar', 'speedShare', 'hardSliders', 'steadyRhythm', 'steadySv', 'length', 'cs', 'lowAr'];
 const trait = (m, t) => (t === 'speedShare' ? 1 - (m.style.aimShare ?? 0.5) // más alto = la dificultad viene de la velocidad
   : t === 'hardSliders' ? 1 - (m.style.sliderFactor ?? 1)                  // más alto = sliders que cuesta seguir
-  : t === 'fewStreams' ? -(m.style.streams ?? 0)                            // más alto = menos streams largos
   : t === 'lowAr' ? -(m.ar ?? 9)                                            // más alto = AR más bajo
   : t === 'steadyRhythm' ? -(m.style.rhythm ?? 0)                           // más alto = ritmo más parejo
   : t === 'steadySv' ? -(m.style.svVariety ?? 0)                            // más alto = sliders de velocidad pareja

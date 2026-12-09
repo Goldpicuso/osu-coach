@@ -32,6 +32,9 @@ dificultad) y la lista de nombres (`/api/v2/tags`). Hasta 2500 sets por corrida 
 pidieron, después los que hace más de 30 días que no se actualizan. En `data/maps.json` van en la columna `tags`
 (`[día, idTag, votos, …]`) y los nombres en `tagNames`.
 
+**¿Coinciden nuestras medidas con la comunidad?** `node tools/check-skills.js` compara cada habilidad de "Por habilidad"
+con los mapas votados con su tag (75%+ = coinciden). Sirve para ajustar los pesos de `FOCUS` en `src/recommend.js` a medida que hay más tags.
+
 ## La base de mapas
 
 Tiene los mapas de osu!standard de 4.5★ a 8★ en cuatro estados: **ranked** (incluye approved), **loved**,
