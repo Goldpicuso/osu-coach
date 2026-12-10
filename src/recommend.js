@@ -11,7 +11,9 @@ export const FOCUS = {
   jumps:          { label: 'Saltos', traits: { jumps: 1, jumpSpacing: 0.5 }, bpm: 0.95, stars: -0.2 },
   'big-jumps':    { label: 'Saltos grandes', traits: { bigJumps: 1, jumpSpacing: 1 }, bpm: 0.9, stars: -0.3 },
   'sharp-angles': { label: 'Saltos de ida y vuelta', traits: { sharpAngles: 1, jumps: 0.6 }, bpm: 0.95, stars: -0.2 },
-  'wide-angles':  { label: 'Saltos en línea', traits: { wideAngles: 1, jumps: 0.6 }, bpm: 0.95, stars: -0.2 },
+  // Saltos en línea: para la comunidad ("jumps/linear") son saltos bien separados con un ritmo parejo y repetitivo
+  // (tools/check-skills.js: 49% → 66%), más que ángulos rectos.
+  'wide-angles':  { label: 'Saltos en línea', traits: { bigJumps: 1, steadyRhythm: 0.8, jumpSpacing: 0.6, wideAngles: 0.3 }, bpm: 0.95, stars: -0.2 },
   'mid-angles':   { label: 'Cambios de dirección', traits: { jumps: 1, rhythm: 0.3 }, bpm: 0.95, stars: -0.2 },
   overaim:        { label: 'Control del cursor (overaim)', traits: { jumps: 1, sharpAngles: 0.4 }, bpm: 0.9, stars: -0.4 },
   underaim:       { label: 'Llegar a los saltos (underaim)', traits: { bigJumps: 0.8, jumpSpacing: 1 }, bpm: 0.9, stars: -0.4 },
@@ -51,8 +53,8 @@ export const FOCUS_TAGS = {
   overaim: { 'tech/aim control': 1 },
   sliders: { 'tech/slider tech': 1, 'sliders/complex slidershapes': 0.6, 'sliders/complex sv': 0.6 },
   'rhythm-misses': { 'tech/finger control': 0.6, 'meta/variable timing': 0.5 },
-  reading: { 'reading/visually dense': 1, 'skillset/reading': 0.4 },
-  'low-ar': { 'skillset/reading': 1, 'reading/overlaps': 0.8, 'reading/visually dense': 0.4 },
+  // "AR alto" no tiene un tag de la comunidad: lo que votan como lectura (incluido "visually dense") suele ser AR bajo.
+  'low-ar': { 'skillset/reading': 1, 'reading/overlaps': 0.8, 'reading/visually dense': 0.8 },
   tech: { 'skillset/tech': 1, 'tech/slider tech': 0.8, 'tech/finger control': 0.6, 'tech/aim control': 0.5, 'sliders/complex sv': 0.4 },
   precision: { 'skillset/precision': 1 },
   'finger-control': { 'tech/finger control': 1, 'streams/bursts': 0.3 },

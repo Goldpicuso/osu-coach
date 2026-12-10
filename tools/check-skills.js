@@ -20,7 +20,8 @@ const CHECKS = [
   ['jumps', 'skillset/jumps'], ['big-jumps', 'jumps/cross-screen'], ['sharp-angles', 'jumps/sharp'], ['sharp-angles', 'jumps/back and forth'],
   ['wide-angles', 'jumps/linear'], ['precision', 'skillset/precision'],
   ['tech', 'skillset/tech'], ['tech', 'tech/slider tech'], ['sliders', 'tech/slider tech'],
-  ['low-ar', 'skillset/reading'], ['low-ar', 'reading/overlaps'], ['reading', 'reading/visually dense'],
+  ['low-ar', 'skillset/reading'], ['low-ar', 'reading/overlaps'], ['low-ar', 'reading/visually dense'],
+  // "AR alto" (reading) no tiene tag de la comunidad para comparar: lo que votan como lectura suele ser AR bajo.
   ['consistency', 'expression/simple'],
 ];
 
