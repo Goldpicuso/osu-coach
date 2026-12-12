@@ -28,7 +28,7 @@ los vuelve a pedir de a poco (unos días). Por eso, para cambios de la página u
 ## Tags de osu! (votados por jugadores)
 
 La actualización automática también pide los tags de cada set (`/api/v2/beatmapsets/{id}`, campo `top_tag_ids` de cada
-dificultad) y la lista de nombres (`/api/v2/tags`). Hasta 2500 sets por corrida (`--max-tags`): primero los que nunca se
+dificultad) y la lista de nombres (`/api/v2/tags`). Hasta 5000 sets por corrida (`--max-tags`): primero los que nunca se
 pidieron, después los que hace más de 30 días que no se actualizan. En `data/maps.json` van en la columna `tags`
 (`[día, idTag, votos, …]`) y los nombres en `tagNames`.
 
